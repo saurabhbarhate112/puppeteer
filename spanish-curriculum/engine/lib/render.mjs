@@ -66,27 +66,26 @@ function blank(ans, ctx, opts = {}) {
 }
 /** text with [answer](hint) blanks and {a*|b} choices → {html, ans:[]} */
 function gapText(s, ctx, opts = {}) {
+  // blanks/choices become placeholders first, so inline markup (**bold**, *italic*) may wrap them
   const ans = [];
-  const out = [];
-  let last = 0;
+  const parts = [];
   const re = /\[([^\]]+)\](?:\(([^)]+)\))?|\{([^}]*\|[^}]*)\}/g;
-  let m;
-  while ((m = re.exec(s))) {
-    out.push(inline(s.slice(last, m.index)));
-    if (m[1] !== undefined) {
-      ans.push(plain(m[1].split('|')[0]));
-      out.push(blank(m[1], ctx, opts) + (m[2] ? ` <span class="hint">(${inline(m[2])})</span>` : ''));
+  const tok = String(s).replace(re, (_, b1, hint, ch) => {
+    let html;
+    if (b1 !== undefined) {
+      ans.push(plain(b1.split('|')[0]));
+      html = blank(b1, ctx, opts) + (hint ? ` <span class="hint">(${inline(hint)})</span>` : '');
     } else {
-      const opsRaw = m[3].split('|');
+      const opsRaw = ch.split('|');
       const ok = opsRaw.findIndex(o => o.trim().endsWith('*'));
       const ops = opsRaw.map(o => o.trim().replace(/\*$/, ''));
       ans.push(ops[ok]);
-      out.push(ops.map((o, i) => `<span class="opt${opts.example && i === ok ? ' ex-circ' : ''}" data-ok="${i === ok ? 1 : 0}">${inline(o)}</span>`).join('<span class="slash">/</span>'));
+      html = ops.map((o, i) => `<span class="opt${opts.example && i === ok ? ' ex-circ' : ''}" data-ok="${i === ok ? 1 : 0}">${inline(o)}</span>`).join('<span class="slash">/</span>');
     }
-    last = re.lastIndex;
-  }
-  out.push(inline(s.slice(last)));
-  return { html: out.join(''), ans };
+    parts.push(html);
+    return `\u0001${parts.length - 1}\u0002`;
+  });
+  return { html: inline(tok).replace(/\u0001(\d+)\u0002/g, (_, i) => parts[+i]), ans };
 }
 const keyFromGap = s => s.replace(/\[([^\]]+)\](?:\(([^)]+)\))?/g, (m, a) => `<b>${esc(plain(a.split('|')[0]))}</b>`).replace(/\{([^}]*\|[^}]*)\}/g, (m, o) => `<b>${esc(o.split('|').find(x => x.trim().endsWith('*')).trim().replace(/\*$/, ''))}</b>`);
 const keyInline = s => { const k = keyFromGap(s); return k.split(/(<b>.*?<\/b>)/).map(p => p.startsWith('<b>') ? p : inline(p)).join(''); };

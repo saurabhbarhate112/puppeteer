@@ -96,6 +96,7 @@ export const EMOJI_ICON = {
   '😨': 'mood-surprised', '🫣': 'mood-look-down', '🤓': 'mood-nerd', '😬': 'mood-nervous', '🤔': 'mood-puzzled', '🙄': 'mood-unamused',
   '🫁': 'lungs', '😷': 'virus', '🧴': 'bottle', '😵': 'mood-sad-dizzy', '🥵': 'temperature-plus',
   '🪜': 'ladder', '🙋': 'hand-finger', '🪛': 'tool', '🧲': 'magnet',
+  '🏧': 'cash-banknote', '🚓': 'shield', '🚒': 'firetruck', '📬': 'mailbox', '🗼': 'building-broadcast-tower',
   '🩼': 'bandage', '🦴': 'bone', '🪪': 'id', '🧾': 'receipt', '📑': 'file-cv',
 };
 // childish / jokey emoji: dropped silently
