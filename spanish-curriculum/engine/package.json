@@ -1,0 +1,18 @@
+{
+  "name": "practica-spanish-worksheets",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Generator for the ¡Practica! Spanish worksheet bundle (CEFR A1–C1)",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@twemoji/svg": "^15.0.0",
+    "pdf-lib": "^1.17.1"
+  }
+}
