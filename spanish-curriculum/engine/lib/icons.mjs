@@ -94,6 +94,7 @@ export const EMOJI_ICON = {
   '🧽': 'spray', '🪣': 'bucket', '🚚': 'truck', '📜': 'certificate', '🤧': 'mood-sick', '🦟': 'bug', '👨‍💼': 'briefcase', '👩‍💼': 'briefcase',
   '💐': 'flower', '🍾': 'bottle', '🎃': 'pumpkin-scary', '💀': 'skull', '👑': 'crown', '🧸': 'horse-toy', '🫧': 'wash-machine', '🧷': 'ironing-1',
   '😨': 'mood-surprised', '🫣': 'mood-look-down', '🤓': 'mood-nerd', '😬': 'mood-nervous', '🤔': 'mood-puzzled', '🙄': 'mood-unamused',
+  '🫁': 'lungs', '😷': 'virus', '🧴': 'bottle', '😵': 'mood-sad-dizzy', '🥵': 'temperature-plus',
   '🩼': 'bandage', '🦴': 'bone', '🪪': 'id', '🧾': 'receipt', '📑': 'file-cv',
 };
 // childish / jokey emoji: dropped silently
