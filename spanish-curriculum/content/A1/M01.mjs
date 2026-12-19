@@ -34,7 +34,7 @@ export default {
         { t: 'read', step: 'dis', title: 'Conoce a Sam', te: 'Meet Sam', icon: '👋', style: 'note',
           text: '**Hi! I\'m Sam** 🇺🇸. I just moved from Chicago to **Mexico City** 🇲🇽 to learn Spanish, and you\'re coming with me! You\'ll meet my new friends Sofía, Diego, Vale and Mateo… and Lupe, Sofía\'s dog 🐶. Before we start: how many of these do you already know? *taco, fiesta, amigo, plaza, chocolate, hola*… See? You already speak a little Spanish! 😉' },
         { t: 'vocab', w: 'all', cols: 5 },
-        { t: 'tip', kind: 'pron', title: 'How to read [OH-lah]', text: 'The guides in [brackets] are written for English speakers: **CAPITALS** = stressed syllable. So *gracias* [GRAH-syahs] → say **GRAH** louder. ¿Qué tal? 🙂 Tap 🔊 in the digital version to hear every word.' },
+        { t: 'tip', kind: 'pron', title: 'How to read [OH-lah]', text: 'The guides in [brackets] are written for English speakers: **CAPITALS** = stressed syllable. So *gracias* [GRAH-syahs] → say **GRAH** louder. In the digital version, press the speaker icon to hear every word.' },
         { t: 'talk', title: 'Tu reto de hoy', te: 'Today\'s challenge', secs: 30, prompt: 'Say these aloud **right now**, as if you were meeting Sam:', points: ['A greeting for the time of day (*buenos días / buenas tardes / buenas noches*)', '*¿Qué tal?* and an answer: *bien / muy bien / más o menos*', '*Gracias* and *¡Hasta luego!*'] },
         { t: 'label', w: ['hola', 'gracias', 'buenas noches', 'mucho gusto', 'perdón', 'buenos días', 'adiós', 'por favor'], ex: 0, cols: 4, brk: true, te: 'Turn the page: no peeking! Write the Spanish', },
         { t: 'match', ex: 0, pairs: [['hasta luego', 'see you later'], ['de nada', 'you\'re welcome'], ['¿qué tal?', 'how\'s it going?'], ['más o menos', 'so-so'], ['hasta mañana', 'see you tomorrow'], ['buenas tardes', 'good afternoon']] },
@@ -140,7 +140,7 @@ export default {
         { t: 'gap', title: 'Mini-diálogos', te: 'Complete the mini-dialogues', bank: true, ex: 0, items: [
           '— ¡Hola! ¿Qué [tal]? — Muy [bien], gracias.', '— ¿Cómo te [llamas]? — Me llamo Ana.', '— Mucho [gusto], Ana. — Igualmente. ((likewise))', '— ¿Un café? — Sí, por [favor].', '— ¡Gracias! — De [nada].', '— ¡Hasta [mañana]! — ¡Adiós!',
         ] },
-        { t: 'tip', kind: 'arg', title: 'In Argentina', text: 'Vale is from Buenos Aires: she says ***chau*** for "bye" and ***vos*** instead of *tú*. You\'ll hear it, so don\'t panic! 😉' },
+        { t: 'tip', kind: 'arg', title: 'In Argentina', text: 'Vale is from Buenos Aires: she says ***chau*** for "bye" and ***vos*** instead of *tú*. You\'ll hear it, so it\'s good to recognise it.' },
       ],
       exit: { items: ['— Gracias. — De [nada].', '— ¿Qué tal? — Muy [bien].', 'To an older lady: ¿Cómo está [usted]?', 'Argentina: "bye" (informal) = [chau]'], cando: 'understand and act out a greeting at a café.' },
     },

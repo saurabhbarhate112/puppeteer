@@ -36,6 +36,9 @@ body{font-family:var(--ff-b);color:var(--ink);font-size:12.5px;line-height:1.45;
 body.dys,body.dys .page{font-family:Atkinson,sans-serif}
 b,strong{font-weight:600}
 .ic{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.22em;display:inline-block;flex:none}
+/* colour swatch */
+.sw{display:inline-block;width:.95em;height:.95em;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);vertical-align:-.12em;flex:none}
+.card .pic .sw{width:22px;height:22px}
 img.flag{height:.82em;width:auto;aspect-ratio:4/3;vertical-align:-.06em;border-radius:1.5px;box-shadow:0 0 0 .5px rgba(0,0,0,.18);display:inline-block}
 .en{color:var(--ink2);font-style:italic;font-weight:400}
 .muted{color:var(--ink2)}
@@ -219,6 +222,8 @@ ol.items>li.ex::before{content:'Ej.';color:var(--pencil);font-size:9px;letter-sp
 table.rule{border-collapse:separate;border-spacing:0;width:100%;font-size:12.3px;border:1px solid var(--line);border-radius:5px;overflow:hidden}
 table.rule th{background:var(--lv-t);font-weight:600;font-size:11.5px;text-align:left;padding:5px 9px;color:var(--lv-d)}
 table.rule td{padding:4px 9px;border-top:1px solid var(--line);line-height:1.6}
+table.rule td .bl{min-width:3ch}
+table.rule td.nw{white-space:nowrap}
 table.rule td:first-child{color:var(--ink2);font-weight:500}
 table.rule .end{color:var(--lv);font-weight:700}
 .rule-wrap{display:flex;gap:10px;align-items:stretch}
@@ -340,6 +345,22 @@ table.wsg td.hit{background:#FFF1B8;border-radius:3px}
 .board .sq.x{background:var(--lv-t);border-color:var(--lv-m)}
 .mind{position:relative}
 .mind svg{display:block;width:100%}
+
+/* street map */
+.map{position:relative;background:#E8EBF0;border-radius:5px;padding:var(--G);display:grid;grid-template-columns:repeat(var(--C),1fr);grid-auto-rows:var(--H);gap:var(--G)}
+.map .bk{background:#fff;border:1px solid var(--line2);border-radius:3px;padding:3px 5px;display:flex;flex-direction:column;justify-content:center;gap:1px;font-size:10.5px;line-height:1.25;overflow:hidden}
+.map .bk .pl{display:flex;gap:4px;align-items:center;font-weight:500}
+.map .bk .pl .ic{color:var(--lv)}
+.map .bk.park{background:#E3F0E6;border-color:#C5DFCB;color:#2F6B45;flex-direction:row;align-items:center;justify-content:center;gap:5px;font-weight:600}
+.map .st{position:absolute;font:600 7.5px/1 var(--ff-b);letter-spacing:.12em;text-transform:uppercase;color:#6B7486;white-space:nowrap}
+.map .st.h{left:calc(var(--G) + 6px);transform:translateY(-50%)}
+.map .st.v{top:calc(var(--G) + 4px);transform:translateX(-50%) rotate(180deg);writing-mode:vertical-rl}
+.map .st.h.far{left:auto;right:calc(var(--G) + 6px)}
+.map .st.v.far{top:auto;bottom:calc(var(--G) + 4px)}
+.map .you{position:absolute;transform:translate(-5.5px,-50%);display:flex;align-items:center;gap:4px;z-index:2}
+.map .you.rt{flex-direction:row-reverse;transform:translate(calc(-100% + 5.5px),-50%)}
+.map .you i{width:11px;height:11px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 3px rgba(194,65,58,.25)}
+.map .you em{white-space:nowrap;font:600 9px var(--ff-b);font-style:normal;color:var(--bad);background:#fff;padding:1px 4px;border-radius:2px}
 
 /* sounds */
 .snd{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -474,3 +495,13 @@ table.wsg td.hit{background:#FFF1B8;border-radius:3px}
 .tighter .card .pic{height:24px}.tighter .card .pic .ic{width:21px;height:21px}
 .tighter .read{line-height:1.45;font-size:12.4px}
 .tighter .bh .bt{font-size:13px}
+
+/* listening & rubric */
+.lnote{display:flex;gap:6px;align-items:flex-start;font-size:10px;color:var(--ink2);background:var(--lv-t);border-radius:4px;padding:4px 7px;margin-bottom:6px}
+.lnote .ic{color:var(--lv-d);flex:none;margin-top:1px}
+.items.listen .trk{display:inline-block;min-width:0}
+@media print{.items.listen .trk{display:none}}
+.rubric td.rs{white-space:nowrap;width:1%}
+.rubric td.rs i{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid var(--line2);border-radius:50%;font:600 9px var(--ff-b);font-style:normal;color:var(--ink3);margin-left:3px;cursor:pointer}
+.rubric td.rs i.sel{background:var(--lv);border-color:var(--lv);color:#fff}
+.rubric .muted{font-size:9.5px;font-weight:400}

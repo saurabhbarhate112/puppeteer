@@ -79,7 +79,7 @@ export default {
       blocks: [
         { t: 'ad', title: 'Un cartel', te: 'A poster in the street', icon: '📣', pic: '🐶', name: '¡SE BUSCA! ((wanted / lost))  LUPE', text: 'Perra pequeña, **marrón**, con las orejas ((ears)) grandes. Es muy **simpática** y un poco **tímida**. Tiene un collar ((collar)) rojo. ¡Es nuestra familia!', list: ['Zona: Parque México, Condesa', 'Edad: 4 años'], price: 'Recompensa: $500', contact: '📞 55 47 83 26 (Sofía)' },
         { t: 'qa', cols: 2, ex: 0, items: [['¿Cómo se llama la perra?', 'Se llama Lupe.'], ['¿Cómo es?', 'Es pequeña, marrón, simpática y tímida.'], ['¿Cuántos años tiene?', 'Tiene cuatro años.'], ['¿De qué color es el collar?', 'Es rojo.']] },
-        { t: 'tip', kind: 'cultura', title: 'Happy ending', text: 'Don\'t worry: Lupe was at the neighbour\'s house eating tacos. 🌮🐶 *¡Qué perra!*' },
+        { t: 'tip', kind: 'cultura', title: 'Lost pets', text: 'In Mexico, people post lost-pet notices on lamp posts and in neighbourhood WhatsApp groups. Key words: ***se busca*** (wanted), ***recompensa*** (reward).' },
         { t: 'row', items: [
           { t: 'read', style: 'note', title: 'Lee y dibuja', te: 'Read and draw', icon: '🖍️', text: 'Se llama **Tomás**. Es mi abuelo. Es **mayor** y **bajo**. Tiene el pelo **blanco** y **corto**, **barba** y **gafas**. Es muy **divertido**.' },
           { t: 'draw', title: 'Tu dibujo', te: 'Your drawing', h: 42 },

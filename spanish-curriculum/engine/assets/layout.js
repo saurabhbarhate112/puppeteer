@@ -33,14 +33,19 @@
       }
     };
     const maxp = +(sheet.dataset.maxpages || 2);
-    paginate();
-    for (const lvl of ['tight', 'tighter']) {
-      if (pages.length <= maxp && !overflow) break;
-      blocks.forEach(b => flow.appendChild(b));
-      pages.forEach(p => p.remove());
-      sheet.classList.add(lvl);
+    // a last page that holds only the exit check is wasteful: compact to pull it back
+    const onlyExit = () => { if (cols || pages.length < 2) return false; const kids = [...pages[pages.length - 1].querySelector('.pg-body').children]; return kids.length > 0 && kids.every(k => k.classList.contains('push-end')); };
+    const levels = ['', 'tight', 'tighter'];
+    const res = [];
+    const run = (lvl) => {
+      blocks.forEach(b => flow.appendChild(b)); pages.forEach(p => p.remove());
+      sheet.classList.remove('tight', 'tighter'); if (lvl) sheet.classList.add(lvl);
       paginate();
-    }
+      return { lvl, ok: pages.length <= maxp && !overflow, lone: onlyExit() };
+    };
+    for (const lvl of levels) { const r = run(lvl); res.push(r); if (r.ok && !r.lone) break; }
+    const best = res.find(r => r.ok && !r.lone) || res.find(r => r.ok) || res[res.length - 1];
+    if (best !== res[res.length - 1]) run(best.lvl);
     // fill free space: writing lines / boxes grow; exit block stays at the bottom
     for (const p of (cols ? [] : pages)) {
       const pb = p.querySelector('.pg-body');
@@ -119,7 +124,7 @@
     const saved = JSON.parse(localStorage.getItem('practica:' + id) || '{}');
     inputs.forEach((el, i) => { if (saved[i] != null) el.value = saved[i]; el.addEventListener('input', () => { saved[i] = el.value; localStorage.setItem('practica:' + id, JSON.stringify(saved)); }); });
     document.querySelectorAll('.sheet .opt').forEach(o => o.addEventListener('click', () => { [...o.parentElement.querySelectorAll('.opt')].filter(x => x.closest('li') === o.closest('li') && Math.abs([...o.parentElement.children].indexOf(x) - [...o.parentElement.children].indexOf(o)) < 6).forEach(x => x.classList.remove('sel')); o.classList.add('sel'); }));
-    document.querySelectorAll('.vf span, .conf5 i').forEach(o => o.addEventListener('click', () => { [...o.parentElement.children].forEach(x => x.classList.remove('sel')); o.classList.add('sel'); }));
+    document.querySelectorAll('.vf span, .conf5 i, .rubric td.rs i').forEach(o => o.addEventListener('click', () => { [...o.parentElement.children].forEach(x => x.classList.remove('sel')); o.classList.add('sel'); }));
     document.querySelectorAll('.say').forEach(btn => btn.addEventListener('click', () => speak(btn.dataset.say)));
     const q = s => document.querySelector(s);
     q('#bt-check') && q('#bt-check').addEventListener('click', check);
