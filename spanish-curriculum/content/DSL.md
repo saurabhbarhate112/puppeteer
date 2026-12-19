@@ -12,7 +12,7 @@ export default {
 
 Sheet kinds: `palabras descubre practica dialogo mundo habla escribe hablaescribe cultura juego repaso`
 (+ tests: `entry check examA examB` in `tests.mjs`). Sheet options: `recall:false`, `scoring:true` (Repaso),
-`redo:'sheets 1 and 3'`, `maxpages`, `notes:false`, `pool:[...]` (extra spaced-recall items).
+`redo:'sheets 1 and 3'`, `bands:[[label, advice]×3]` (tests), `maxpages`, `notes:false`, `pool:[...]` (extra spaced-recall items).
 
 The engine automatically adds: header and progress dots, **Recuerda** (spaced recall pulled from the sheets 1, 2, 3, 7, 15 and 30 back,
 using each earlier sheet's `exit.items` + `pool` + vocab), **¿Lo logré?** (first 3 `exit.items`), page layout, grow-to-fill writing lines,
@@ -62,6 +62,9 @@ Blanks: `[answer]` or `[ans|alt]`, with an optional hint: `[soy](ser)`. Choice: 
 | shadow | `items:[[es, en]]` |
 | sounds / alpha | pronunciation cards / letter & number tiles |
 | menu / ticket / ad / form / sched / sign | realia (`name` = inner title) |
+| map | street map: `cols`, `h` (block height mm), `blocks:[[cell…]…]` (cell = `[[emoji, name]…]` or `'park:Name'`), `streetsH`, `streetsV`, `you:[streetRow, streetCol]` |
+| listen | `items:[{s: script, q: 'question with [gap] or {a*|b}'}]` — speaker button in web; scripts print in the key |
+| rubric | `rows:[[criterion, descriptor]]`, `max` (default 2) — scored self/partner/teacher assessment |
 | vocabtest | auto: `n` current-module words + `prev` earlier words |
 | cando / beyond / score | auto (Repaso) |
 | row | `items:[block, block]`, `w:[flex, flex]` — side-by-side |

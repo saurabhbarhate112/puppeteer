@@ -99,11 +99,12 @@
           const exit = pb.querySelector('.push-end');
           pb.insertBefore(note, exit || null);
           while (over(pb) && note.querySelectorAll('.ln').length > 2) note.querySelector('.ln').remove();
+          sheet.dataset.notesLines = note.querySelectorAll('.ln').length;
         }
       }
     }
     pages.forEach((p, i) => { const pn = p.querySelector('.pn'); if (pn) pn.textContent = `${i + 1} / ${pages.length}`; });
-    report.push({ id: sheet.dataset.id, pages: pages.length, overflow, tooLong: pages.length > maxp, tight: sheet.classList.contains('tighter') ? 2 : sheet.classList.contains('tight') ? 1 : 0 });
+    report.push({ id: sheet.dataset.id, pages: pages.length, overflow, tooLong: pages.length > maxp, notes: +(sheet.dataset.notesLines || 0), tight: sheet.classList.contains('tighter') ? 2 : sheet.classList.contains('tight') ? 1 : 0 });
     flow.remove();
   }
 

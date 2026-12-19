@@ -90,6 +90,10 @@ export const EMOJI_ICON = {
   '🃏': 'cards', '🎯': 'target', '🏆': 'trophy', '🥇': 'medal', '🏅': 'medal', '⭐': 'star', '🌟': 'star', '✨': 'sparkles', '🚀': 'rocket',
   '🚩': 'flag', '🏁': 'flag-3', '🌀': 'rotate', '🛎️': 'bell', '⌛': 'hourglass',
   '⏱️': 'stopwatch', '⛱️': 'beach', '🎄': 'christmas-tree', '🎆': 'sparkles', '🎇': 'sparkles', '🕌': 'building-mosque', '🗽': 'building-monument', '🗿': 'building-monument', '🏺': 'building-arch', '🌵': 'plant', '🌴': 'tree', '🍃': 'leaf', '🎒': 'backpack', '🗝️': 'key', '🛃': 'id', '🛄': 'luggage', '🛅': 'luggage', '🚧': 'barrier-block', '🚥': 'traffic-lights', '🚸': 'walk', '🛑': 'hand-stop', '🚖': 'car', '🚐': 'bus', '🚎': 'bus', '🚊': 'train', '🚝': 'train', '🚂': 'train', '🚁': 'helicopter', '🛳️': 'ship', '⛴️': 'ship', '🚤': 'ship', '🛶': 'kayak', '🚠': 'train', '🏩': 'building', '🛗': 'elevator', '🧭': 'compass',
+  // A2+
+  '🧽': 'spray', '🪣': 'bucket', '🚚': 'truck', '📜': 'certificate', '🤧': 'mood-sick', '🦟': 'bug', '👨‍💼': 'briefcase', '👩‍💼': 'briefcase',
+  '💐': 'flower', '🍾': 'bottle', '🎃': 'pumpkin-scary', '💀': 'skull', '👑': 'crown', '🧸': 'horse-toy', '🫧': 'wash-machine', '🧷': 'ironing-1',
+  '🩼': 'bandage', '🦴': 'bone', '🪪': 'id', '🧾': 'receipt', '📑': 'file-cv',
 };
 // childish / jokey emoji: dropped silently
 const DROP = new Set(['😉', '😜', '🤪', '👯', '🦒', '🐭', '🐣', '🐂', '🐄', '🥰', '😍', '😘', '🤗', '🙈', '💩', '🦄', '🐷', '🐸', '🐵', '🐔', '🐤',

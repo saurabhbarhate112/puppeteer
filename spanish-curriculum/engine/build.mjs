@@ -204,6 +204,7 @@ async function renderFile(file) {
   return { rep, buf };
 }
 const pdfCache = {};
+const SPARSE = +(process.env.SPARSE ?? 12); // "Mis notas" lines above this = last page mostly empty, add content
 for (const j of jobs) {
   const { rep, buf } = await renderFile(j.file);
   const src = await PDFDocument.load(buf);
@@ -230,7 +231,9 @@ for (const j of jobs) {
   const mbytes = await mb.save();
   fs.writeFileSync(path.join(dir, `${j.mid}-module.pdf`), mbytes);
   pdfCache[j.mid] = mbytes;
-  console.log(`  ✓ ${j.mid}  (${rep.filter(r => !r.id.endsWith('KEY') && !r.id.endsWith('KEYS')).map(r => r.pages).join(',')} pages)`);
+  const shRep = rep.filter(r => !r.id.endsWith('KEY') && !r.id.endsWith('KEYS'));
+  const sparse = shRep.filter(r => r.notes > SPARSE && !/-T\d/.test(r.id)).map(r => `${r.id.slice(-3)}:${r.notes}`);
+  console.log(`  ✓ ${j.mid}  (${shRep.map(r => r.pages).join(',')} pages)${sparse.length ? `  · sparse last page (notes lines): ${sparse.join(' ')}` : ''}`);
 }
 for (const e of extraJobs) {
   const { rep, buf } = await renderFile(e.file);
