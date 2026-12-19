@@ -5,7 +5,7 @@ Each module is `content/<LEVEL>/Mxx.mjs`, exporting:
 ```js
 export default {
   title, en, cando: [...],              // module can-do list (used in Repaso)
-  vocab: [[es, en, emoji, pron?], ...],  // pron shown only at A1
+  vocab: [[es, en, emoji, pron?], ...],  // pron shown only at A1; emoji = picture key (see Icons below)
   sheets: [ { kind, title, te, goal, time, blocks: [...], exit: { items: [...], cando } }, ... ]
 }
 ```
@@ -65,3 +65,11 @@ Blanks: `[answer]` or `[ans|alt]`, with an optional hint: `[soy](ser)`. Choice: 
 | vocabtest | auto: `n` current-module words + `prev` earlier words |
 | cando / beyond / score | auto (Repaso) |
 | row | `items:[block, block]`, `w:[flex, flex]` — side-by-side |
+
+## Icons (adult design)
+Emoji in content are **shorthand only**. On the page they become monochrome line icons
+(Tabler) in the level colour, via the map in `engine/lib/icons.mjs`; flag pairs (🇲🇽) become
+flag images. Emoji are **removed** from running prose (read, dialog, chat, order, tips, facts).
+Childish emoji (animals as jokes, winks, hearts…) are dropped. The build prints any emoji
+with no mapping — add it to `EMOJI_ICON` or choose another emoji. Characters are shown as
+monogram initials (`engine/lib/cast.mjs`). Keep tone adult: no baby talk, no jokey asides.

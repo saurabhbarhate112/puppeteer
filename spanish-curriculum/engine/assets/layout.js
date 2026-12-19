@@ -17,7 +17,7 @@
     const paginate = () => {
       pages = []; overflow = false;
       const newPage = (first) => {
-        const p = mk(`<div class="page${first ? ' p1' : ''}">${first ? '<div class="deco deco-tr"></div><div class="deco deco-tr2"></div>' : ''}${first ? h1 : h2}<div class="pg-body"></div>${ft}</div>`);
+        const p = mk(`<div class="page${first ? ' p1' : ''}">${first ? h1 : h2}<div class="pg-body"></div>${ft}</div>`);
         sheet.appendChild(p); pages.push(p); return p.querySelector('.pg-body');
       };
       let body = newPage(true);
@@ -72,9 +72,17 @@
         }
         f = free();
       }
+      if (p !== pages[pages.length - 1] && f > 135 && window.__facts && window.__facts.length) {
+        let h = 0; const key = sheet.dataset.id + pages.indexOf(p); for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+        const fact = mk(`<div class="tip cultura filler"><div class="tt">${(window.__ic || {}).bulb || ''} ¿Sabías que…? <span class="en">${sheet.dataset.en === '1' ? 'Did you know?' : ''}</span></div>${window.__facts[h % window.__facts.length]}</div>`);
+        pb.appendChild(fact);
+        if (over(pb)) fact.remove(); else f = free();
+      }
       if (p !== pages[pages.length - 1] && f > 12 && pb.children.length > 1) {
         const g0 = parseFloat(getComputedStyle(pb).rowGap) || 0;
-        pb.style.rowGap = (g0 + Math.min(f / (pb.children.length - 1), 16)) + 'px';
+        let add = Math.min(f / (pb.children.length - 1), 16);
+        pb.style.rowGap = (g0 + add) + 'px';
+        while (over(pb) && add > 0) { add = Math.max(0, add - 1); pb.style.rowGap = (g0 + add) + 'px'; }
         f = free();
         if (f > 20) pb.querySelectorAll('ol.items').forEach(ol => { ol.style.rowGap = (parseFloat(getComputedStyle(ol).rowGap) + Math.min(6, f / 60)) + 'px'; });
         if (over(pb)) { pb.querySelectorAll('ol.items').forEach(ol => ol.style.rowGap = ''); }
@@ -82,7 +90,7 @@
       if (!grows.length && f > 150 && p === pages[pages.length - 1] && sheet.dataset.notes !== '0') {
         const n = Math.floor((f - 70) / LINE);
         if (n >= 3) {
-          const note = mk(`<div class="blk s-use notes" style="border-style:dashed"><div class="bh"><span class="ico">📝</span><span class="bt">Mis notas</span><span class="be">${sheet.dataset.en === '1' ? 'New words, questions, mistakes to remember' : 'Palabras nuevas, dudas, errores'}</span></div><div class="wl" style="--n:${n}"><textarea rows="${n}"></textarea>${'<div class="ln"></div>'.repeat(n)}</div></div>`);
+          const note = mk(`<div class="blk s-use notes"><div class="bh"><span class="ico">${(window.__ic || {}).notes || ''}</span><span class="bt">Mis notas</span><span class="be">${sheet.dataset.en === '1' ? 'New words, questions, mistakes to remember' : 'Palabras nuevas, dudas, errores'}</span></div><div class="wl" style="--n:${n}"><textarea rows="${n}"></textarea>${'<div class="ln"></div>'.repeat(n)}</div></div>`);
           const exit = pb.querySelector('.push-end');
           pb.insertBefore(note, exit || null);
           while (over(pb) && note.querySelectorAll('.ln').length > 2) note.querySelector('.ln').remove();
@@ -111,7 +119,7 @@
     const saved = JSON.parse(localStorage.getItem('practica:' + id) || '{}');
     inputs.forEach((el, i) => { if (saved[i] != null) el.value = saved[i]; el.addEventListener('input', () => { saved[i] = el.value; localStorage.setItem('practica:' + id, JSON.stringify(saved)); }); });
     document.querySelectorAll('.sheet .opt').forEach(o => o.addEventListener('click', () => { [...o.parentElement.querySelectorAll('.opt')].filter(x => x.closest('li') === o.closest('li') && Math.abs([...o.parentElement.children].indexOf(x) - [...o.parentElement.children].indexOf(o)) < 6).forEach(x => x.classList.remove('sel')); o.classList.add('sel'); }));
-    document.querySelectorAll('.vf span, .faces span').forEach(o => o.addEventListener('click', () => { [...o.parentElement.children].forEach(x => x.classList.remove('sel')); o.classList.add('sel'); }));
+    document.querySelectorAll('.vf span, .conf5 i').forEach(o => o.addEventListener('click', () => { [...o.parentElement.children].forEach(x => x.classList.remove('sel')); o.classList.add('sel'); }));
     document.querySelectorAll('.say').forEach(btn => btn.addEventListener('click', () => speak(btn.dataset.say)));
     const q = s => document.querySelector(s);
     q('#bt-check') && q('#bt-check').addEventListener('click', check);
@@ -138,7 +146,7 @@
     });
     document.querySelectorAll('.sheet .vf[data-ok]').forEach(vf => { tot++; const s = vf.querySelector('.sel'); [...vf.children].forEach(x => x.classList.remove('ok', 'bad')); if (s) { const good = s.textContent === vf.dataset.ok; s.classList.add(good ? 'ok' : 'bad'); if (good) ok++; } });
     const r = document.querySelector('#bt-check');
-    r.textContent = `✔ ${ok} / ${tot}`; r.classList.add('res');
+    r.innerHTML = `${ok} / ${tot} correct`; r.classList.add('res');
   }
   let voice = null;
   function speak(t) {
@@ -149,6 +157,8 @@
     if (voice) u.voice = voice; u.lang = voice ? voice.lang : 'es-MX'; u.rate = 0.85;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => document.fonts.ready.then(init));
-  else document.fonts.ready.then(init);
+  // load every declared font before measuring (content sits in display:none until paginated)
+  const start = () => Promise.all([...document.fonts].map(f => f.load().catch(() => null))).then(() => document.fonts.ready).then(init);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();

@@ -7,9 +7,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ENGINE, esc, inline, plain, emojify, copyEmoji, shuffle } from './lib/util.mjs';
+import { ENGINE, esc, inline, plain, emojify, noEmoji, shuffle } from './lib/util.mjs';
+import { iconSvg, unmappedEmoji, missingIcons } from './lib/icons.mjs';
 import { renderSheet, KINDS } from './lib/render.mjs';
 import { extrasForLevel } from './lib/extras.mjs';
+import { factsEn, factsEs } from '../content/facts.mjs';
 
 const ROOT = path.resolve(ENGINE, '..');
 const CONTENT = path.join(ROOT, 'content');
@@ -67,17 +69,17 @@ function recallFor(sid, lvl) {
 }
 
 /* ---------- html pieces ---------- */
-const dotsHtml = (k, N) => `<div class="dots">${Array.from({ length: N }, (_, i) => `<span class="${i < k ? 'done' : i === k ? 'cur' : ''}"></span>`).join('')}<em>Hoja ${k + 1}/${N}</em></div>`;
+const dotsHtml = (k, N) => `<div class="prog">${Array.from({ length: N }, (_, i) => `<i class="${i < k ? 'done' : i === k ? 'cur' : ''}"></i>`).join('')}<em>${k + 1} / ${N}</em></div>`;
 const logo = '<span class="logo"><i>¡</i>Practica<i>!</i></span>';
 function headers(L, mod, sh, k, N, sid) {
   const kind = KINDS[sh.kind] || ['Hoja', 'Sheet', '📄'];
   const showEn = L.showEn;
   const modPill = mod.n ? `Módulo ${mod.n} · ${inline(mod.title)}` : inline(mod.title);
-  const h1 = `<div class="h1"><div class="h1-top">${logo}<span class="pill lv">${L.id} · ${esc(L.name)}</span><span class="pill mod">${modPill}</span><span class="pill kind">${kind[2]} ${kind[0]}${showEn ? ` · <span style="font-weight:400">${kind[1]}</span>` : ''}</span>${dotsHtml(k, N)}</div>
-    <div class="h1-title"><h1>${inline(sh.title)}</h1>${sh.te && showEn ? `<span class="sub">${inline(sh.te)}</span>` : ''}</div>
-    <div class="h1-info"><div class="goal"><span class="gl">🎯 ${showEn ? 'Goal' : 'Meta'}</span><span>${inline(sh.goal || '')}</span></div><div class="chip-box">⏱ ${sh.time || 20} min</div><div class="namebox"><div>${showEn ? 'Name' : 'Nombre'} <span></span></div><div>${showEn ? 'Date' : 'Fecha'} <span></span></div></div></div></div>`;
-  const h2 = `<div class="h2">${logo}<span class="pill lv" style="font-size:10px;padding:1px 8px">${L.id}</span><span>${modPill}</span><span>·</span><span class="ttl">${inline(sh.title)}</span><span style="margin-left:auto">${kind[2]} ${kind[0]} · Hoja ${k + 1}/${N}</span></div>`;
-  const ft = `<div class="foot"><span>¡Practica! Español · ${showEn ? 'practice-first Spanish' : 'español practicando'}</span><span class="fid">${sid}</span><span class="pn"></span></div>`;
+  const h1 = `<div class="h1"><div class="h1-top">${logo}<span class="sep"></span><span class="tag lv">${L.id} · ${esc(L.name)}</span><span class="tag">${modPill}</span><span class="sep"></span><span class="tag">${kind[2]} ${kind[0]}${showEn ? ` <span class="en">· ${kind[1]}</span>` : ''}</span>${dotsHtml(k, N)}</div>
+    <div class="h1-title"><h1>${inline(noEmoji(sh.title))}</h1>${sh.te && showEn ? `<span class="sub">${inline(sh.te)}</span>` : ''}</div>
+    <div class="h1-info"><div class="goal"><span class="gl">🎯 ${showEn ? 'Goal' : 'Meta'}</span><span>${inline(sh.goal || '')}</span></div><div class="chip-box">${iconSvg('clock')} ${sh.time || 20} min</div><div class="namebox"><div>${showEn ? 'Name' : 'Nombre'} <span></span></div><div>${showEn ? 'Date' : 'Fecha'} <span></span></div></div></div></div>`;
+  const h2 = `<div class="h2">${logo}<span class="tag lv">${L.id}</span><span>${modPill}</span><span>·</span><span class="ttl">${inline(noEmoji(sh.title))}</span><span style="margin-left:auto">${kind[0]} · ${showEn ? 'Sheet' : 'Hoja'} ${k + 1} / ${N}</span></div>`;
+  const ft = `<div class="foot"><span>¡Practica! Español · ${showEn ? 'Spanish through practice' : 'español practicando'}</span><span class="fid">${sid}</span><span class="pn"></span></div>`;
   return { h1, h2, ft };
 }
 function sheetSection(L, sid, hdr, bodyHtml, opts = {}) {
@@ -90,9 +92,10 @@ const page = (title, body, { web = false, sid = '', nav = '', keyPanel = '', lvl
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <link rel="stylesheet" href="../assets/style.css"></head>
 <body class="${web ? 'web' : 'print'} lv-${lvl}" data-sid="${sid}">
-${web ? `<div class="tb noprint"><button id="bt-check">✔ Comprobar</button><button id="bt-key" class="alt">🔑 Soluciones</button><button id="bt-dys" class="alt" title="Dyslexia-friendly font">Aa</button><button id="bt-print" class="alt">🖨</button><button id="bt-reset" class="alt">↺</button></div>${nav}` : ''}
+${web ? `<div class="tb noprint"><button id="bt-check">${iconSvg('check')} <span>Comprobar</span></button><button id="bt-key" class="alt">${iconSvg('key')} Soluciones</button><button id="bt-dys" class="alt" title="Dyslexia-friendly font">Aa</button><button id="bt-print" class="alt" title="Print">${iconSvg('printer')}</button><button id="bt-reset" class="alt" title="Clear answers">${iconSvg('rotate')}</button></div>${nav}` : ''}
 ${body}
 ${keyPanel}
+<script>window.__facts=${JSON.stringify((['A1', 'A2'].includes(lvl) ? factsEn : factsEs).map(f => inline(noEmoji(f))))};window.__factT=${JSON.stringify(['A1', 'A2'].includes(lvl) ? 'Did you know?' : '¿Sabías que…?')};window.__ic=${JSON.stringify({ bulb: iconSvg('bulb'), notes: iconSvg('notes') })}</script>
 <script src="../assets/layout.js"></script></body></html>`;
 
 /* ---------- build ---------- */
@@ -127,18 +130,18 @@ for (const u of plan) {
     const sec = sheetSection(L, sid, H, html, { maxpages: sh.maxpages || 2, notes: sh.notes });
     printSecs.push(sec);
     const kb = emojify(keyBlocks(keys));
-    const kh = { h1: `<div class="h2">${logo}<span class="pill lv" style="font-size:10px;padding:1px 8px">${L.id}</span><span class="ttl">🔑 Soluciones · ${inline(sh.title)}</span><span style="margin-left:auto">${sid}</span></div>`, h2: '', ft: H.ft };
+    const kh = { h1: `<div class="h2">${logo}<span class="tag lv">${L.id}</span><span class="ttl">🔑 Soluciones · ${inline(noEmoji(sh.title))}</span><span style="margin-left:auto">${sid}</span></div>`, h2: '', ft: H.ft };
     keySecs.push(sheetSection(L, sid + '-KEY', kh, `<div class="blk s-chk plain">${kb}</div>`, { maxpages: 1, notes: false, cls: 'keysheet' }));
-    bookKey.push(`<div class="blk plain keysec"><h3>${sid.replace(/^.*-W/, 'Hoja ')} · ${inline(sh.title)}</h3>${kb}</div>`);
+    bookKey.push(`<div class="blk plain keysec"><h3>${sid.replace(/^.*-W/, 'Hoja ')} · ${inline(noEmoji(sh.title))}</h3>${kb}</div>`);
     // interactive web page
     const i = allSids.indexOf(sid);
     const prev = allSids[i - 1], next = allSids[i + 1];
     const nav = `<div class="nav noprint"><a href="${prev ? `../${prev.slice(0, 2)}/${prev}.html` : '../index.html'}">← ${prev || 'Índice'}</a><a href="../index.html">☰ Índice</a><a href="${next ? `../${next.slice(0, 2)}/${next}.html` : '../index.html'}">${next || 'Índice'} →</a></div>`;
-    const keyPanel = `<div class="keypanel noprint"><div class="in"><div class="key-head"><h2>🔑 Soluciones</h2><button id="bt-close" style="margin-left:auto">✕</button></div>${kb}</div></div>`;
+    const keyPanel = `<div class="keypanel noprint"><div class="in"><div class="key-head"><h2>🔑 Soluciones</h2><button id="bt-close" style="margin-left:auto">Close</button></div>${kb}</div></div>`;
     fs.writeFileSync(path.join(WEB, L.id, sid + '.html'), page(`${sid} · ${plain(sh.title)}`, sec, { web: true, sid, nav, keyPanel, lvl: L.id }).replaceAll('{A}', '../assets/'));
     index.push({ L, mod, sh, sid, k });
   });
-  const bookKeyHdr = { h1: `<div class="h2">${logo}<span class="pill lv" style="font-size:10px;padding:1px 8px">${L.id}</span><span class="ttl">🔑 Soluciones · ${mod.n ? 'Módulo ' + mod.n + ' · ' : ''}${inline(mod.title)}</span></div>`, h2: `<div class="h2">${logo}<span class="ttl">🔑 Soluciones · ${inline(mod.title)}</span></div>`, ft: `<div class="foot"><span>¡Practica! Español</span><span class="fid">${mid}</span><span class="pn"></span></div>` };
+  const bookKeyHdr = { h1: `<div class="h2">${logo}<span class="tag lv">${L.id}</span><span class="ttl">🔑 Soluciones · ${mod.n ? 'Módulo ' + mod.n + ' · ' : ''}${inline(mod.title)}</span></div>`, h2: `<div class="h2">${logo}<span class="ttl">🔑 Soluciones · ${inline(mod.title)}</span></div>`, ft: `<div class="foot"><span>¡Practica! Español</span><span class="fid">${mid}</span><span class="pn"></span></div>` };
   const bookKeySec = sheetSection(L, mid + '-KEYS', bookKeyHdr, emojify(bookKey.join('')), { maxpages: 4, notes: false, cls: 'keysheet' });
   const file = path.join(WEB, '_print', mid + '.html');
   fs.writeFileSync(file, page(mid, printSecs.join('\n') + keySecs.join('\n') + bookKeySec, { lvl: L.id }).replaceAll('{A}', '../assets/'));
@@ -158,7 +161,8 @@ for (const L of LEVELS) {
   }
 }
 
-copyEmoji(path.join(WEB, 'assets', 'emoji'));
+if (unmappedEmoji.size) console.warn('  ! emoji without icon (dropped): ' + [...unmappedEmoji].join(' '));
+if (missingIcons.size) console.warn('  ! missing icon files: ' + [...missingIcons].join(' '));
 
 /* web index */
 {
@@ -166,9 +170,9 @@ copyEmoji(path.join(WEB, 'assets', 'emoji'));
     const rows = index.filter(x => x.L === L);
     if (!rows.length) return '';
     const mods = [...new Set(rows.map(r => r.mod))];
-    return `<section class="lv-${L.id}" style="margin:0 0 24px"><h2 style="font:700 24px var(--ff-h);color:var(--lv-d)">${L.id} · ${esc(L.name)} <span class="en" style="font-size:15px">${esc(L.en)}</span></h2>${mods.map(m => `<div style="background:#fff;border-radius:14px;padding:10px 16px;margin:8px 0"><div style="font:600 16px var(--ff-h)">${m.n ? 'Módulo ' + m.n + ' · ' : ''}${inline(m.title)} <span class="en">${esc(m.en || '')}</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${rows.filter(r => r.mod === m).map(r => `<a href="${L.id}/${r.sid}.html" style="text-decoration:none;color:var(--ink);background:var(--lv-t);border-radius:20px;padding:4px 11px;font-size:13px">${(KINDS[r.sh.kind] || ['', '', '📄'])[2]} ${r.k + 1}. ${inline(r.sh.title)}</a>`).join('')}</div></div>`).join('')}</section>`;
+    return `<section class="lv-${L.id}" style="margin:0 0 24px"><h2 style="font:400 26px var(--ff-h);color:var(--lv-d)">${L.id} · ${esc(L.name)} <span class="en" style="font-size:15px">${esc(L.en)}</span></h2>${mods.map(m => `<div style="background:#fff;border:1px solid var(--line);border-radius:6px;padding:10px 16px;margin:8px 0"><div style="font:600 14px var(--ff-b)">${m.n ? 'Módulo ' + m.n + ' · ' : ''}${inline(m.title)} <span class="en">${esc(m.en || '')}</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${rows.filter(r => r.mod === m).map(r => `<a href="${L.id}/${r.sid}.html" style="text-decoration:none;color:var(--ink);background:var(--lv-t);border-radius:4px;padding:4px 10px;font-size:12px;display:inline-flex;gap:5px;align-items:center">${(KINDS[r.sh.kind] || ['', '', '📄'])[2]} ${r.k + 1}. ${inline(noEmoji(r.sh.title))}</a>`).join('')}</div></div>`).join('')}</section>`;
   }).join('');
-  fs.writeFileSync(path.join(WEB, 'index.html'), emojify(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>¡Practica! Español · Índice</title><link rel="stylesheet" href="assets/style.css"></head><body style="padding:30px;max-width:980px;margin:0 auto"><h1 style="font:700 40px var(--ff-h);margin:0">${logo.replace('logo', 'logo" style="font-size:40px')} <span style="font-weight:400">Español</span></h1><p class="muted">Interactive worksheets · type your answers, tap 🔊 to listen, press ✔ to check. Print any sheet with 🖨.</p>${byL}</body></html>`).replaceAll('{A}', 'assets/'));
+  fs.writeFileSync(path.join(WEB, 'index.html'), emojify(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>¡Practica! Español · Índice</title><link rel="stylesheet" href="assets/style.css"></head><body style="padding:30px;max-width:980px;margin:0 auto"><h1 style="font:400 40px var(--ff-h);margin:0">${logo.replace('logo', 'logo" style="font-size:40px')} Español</h1><p class="muted">Interactive worksheets: type your answers, press the speaker icon to listen, and press Comprobar to check. Every sheet prints on A4.</p>${byL}</body></html>`).replaceAll('{A}', 'assets/'));
 }
 
 console.log(`HTML: ${jobs.length} modules, ${index.length} sheets, ${extraJobs.length} extras`);
@@ -188,7 +192,7 @@ async function renderFile(file) {
   await pg.waitForFunction(() => window.__layoutDone === true, null, { timeout: 60000 });
   const rep = await pg.evaluate(() => window.__layout);
   const buf = await pg.pdf({ preferCSSPageSize: true, printBackground: true });
-  if (args.includes('--shots')) {
+  if (args.some(a => a.startsWith('--shots'))) {
     fs.mkdirSync(path.join(DIST, 'shots'), { recursive: true });
     const n = await pg.evaluate(() => document.querySelectorAll('.page').length);
     for (let i = 0; i < Math.min(n, +(args.find(a => a.startsWith('--shots='))?.split('=')[1] || 40)); i++) {

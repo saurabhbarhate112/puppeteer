@@ -1,0 +1,127 @@
+// A1 · Módulo 5 · Mi día — routine, time, days, reflexive verbs, stem changes, irregular yo, frequency
+export default {
+  title: 'Mi día', en: 'My day',
+  cando: ['describe my daily routine', 'tell the time and say when I do things', 'use reflexive verbs (me levanto)', 'use stem-changing verbs (empiezo, vuelvo)', 'say how often I do things'],
+  vocab: [
+    ['levantarse', 'to get up', '⏰'], ['ducharse', 'to have a shower', '🚿'], ['vestirse', 'to get dressed', '👕'], ['desayunar', 'to have breakfast', '🥐'],
+    ['ir al trabajo', 'to go to work', '💼'], ['trabajar', 'to work', '💻'], ['estudiar', 'to study', '📚'], ['comer', 'to eat / have lunch', '🍲'],
+    ['volver a casa', 'to come back home', '🏠'], ['cenar', 'to have dinner', '🍝'], ['acostarse', 'to go to bed', '🛌'], ['dormir', 'to sleep', '😴'],
+    ['hacer ejercicio', 'to exercise', '🏃'], ['salir', 'to go out', '🎉'], ['empezar', 'to start', '▶️'], ['la mañana', 'morning', '🌅'],
+    ['la tarde', 'afternoon / evening', '🌇'], ['la noche', 'night', '🌙'], ['siempre', 'always', '🔁'], ['nunca', 'never', '🚫'],
+  ],
+  sheets: [
+    {
+      kind: 'palabras', title: 'El día de Sofía', te: 'Daily routine words', time: 20,
+      goal: 'I can name the actions of a normal day.',
+      blocks: [
+        { t: 'vocab', w: 'all', cols: 5 },
+        { t: 'order', title: 'El día de Sofía', te: 'Number Sofía\'s day in order (1–8)', lines: ['⏰ Sofía se levanta a las siete.', '🚿 Se ducha.', '🥐 Desayuna con Lupe.', '💻 Trabaja en casa: es ilustradora ((illustrator)).', '🍲 Come con su abuela.', '🏃 Por la tarde hace ejercicio en el parque.', '🍝 Cena a las nueve.', '🛌 Se acuesta a las once.'] },
+        { t: 'label', w: ['desayunar', 'ducharse', 'dormir', 'cenar', 'estudiar', 'trabajar', 'levantarse', 'hacer ejercicio'], ex: 0, cols: 4, brk: true },
+        { t: 'match', ex: 0, title: 'Opuestos', te: 'Match the opposites', pairs: [['levantarse', 'acostarse'], ['siempre', 'nunca'], ['la mañana', 'la noche'], ['empezar', 'terminar ((to finish))'], ['salir', 'volver'], ['trabajar', 'descansar ((to rest))']] },
+        { t: 'sort', title: '¿Cuándo?', te: 'When do you usually do it?', cols: ['🌅 por la mañana', '🌇 por la tarde', '🌙 por la noche'], items: [['desayunar', 0], ['levantarse', 0], ['ducharse', 0], ['comer', 1], ['hacer ejercicio', 1], ['cenar', 2], ['acostarse', 2], ['dormir', 2]] },
+      ],
+      exit: { items: ['🚿 → [ducharse]', '🥐 → [desayunar]', 'always → [siempre]', '🛌 → [acostarse]', 'never → [nunca]'], cando: 'name daily routine actions.' },
+    },
+    {
+      kind: 'descubre', title: 'Me levanto tarde', te: 'Reflexive & stem-changing verbs', time: 25,
+      goal: 'I can work out how reflexive and stem-changing verbs work.',
+      blocks: [
+        { t: 'read', style: 'post', who: 'diego', handle: '@diego.cocina', place: '📍 Madrid', text: '¿Mi rutina? ¡Es muy rara! ((strange)) Soy cocinero, trabajo de noche. ==Me levanto== a las once de la mañana. ==Me ducho==, ==hago== café y ==salgo== a correr por el Retiro. 🏃 ==Empiezo== a trabajar a las seis de la tarde. ==Vuelvo== a casa a la una de la madrugada y ==me acuesto== a las dos. ==Duermo== muy poco… ¡pero me encanta mi trabajo! 👨‍🍳', likes: 342, comments: 45, ktitle: 'reflexive / stem-change / irregular yo' },
+        { t: 'row', w: [1, 1.35], items: [
+          { t: 'rule', title: 'Reflexivos', te: 'levantarse', cols: ['', ''], rows: [['yo', '[me] levanto'], ['tú', '[te] levantas'], ['él / ella', '[se] levanta'], ['nosotros', 'nos levantamos'], ['vosotros 🇪🇸', 'os levantáis'], ['ellos / ellas', '[se] levantan']] },
+          { t: 'rule', title: 'Cambio de raíz', te: 'Stem changes', cols: ['', 'e → ie', 'o → ue'], rows: [['yo', 'emp[ie]zo', 'v[ue]lvo'], ['tú', 'empiezas', 'vuelves'], ['él / ella', 'empieza', 'vuelve'], ['nosotros', 'emp[e]zamos ⚠️', 'v[o]lvemos ⚠️'], ['ellos / ellas', 'empiezan', 'vuelven']], note: 'Same pattern: *querer → quiero, preferir → prefiero, dormir → duermo, poder → puedo*. ⚠️ No change with **nosotros / vosotros**!' },
+        ] },
+        { t: 'tip', kind: 'ojo', title: 'Irregular "yo"', text: 'Some verbs are only irregular with **yo**: *hacer → **hago**, salir → **salgo**, poner → **pongo**, tener → **tengo***. All the other forms are regular: *haces, hace, salimos…*' },
+        { t: 'choose', ex: 0, cols: 2, items: ['Yo {me*|se} levanto a las siete.', 'Diego {se*|te} acuesta tarde.', 'Nosotros {empezamos*|empiezamos} a las nueve.', 'Yo {duermo*|dormo} ocho horas.', 'Tú {vuelves*|volves} tarde.', 'Yo {salo|salgo*} a correr.', 'Ellos {se*|nos} duchan por la noche.', 'Yo {hago*|haco} ejercicio.'] },
+        { t: 'gap', title: 'La rutina de Diego', te: 'Complete with the verb in brackets', ex: 0, cols: 2, items: ['Diego [se levanta](levantarse) a las once.', 'Yo [me ducho](ducharse) por la mañana.', 'Diego [empieza](empezar) a las seis.', '¿A qué hora [vuelves](volver) tú?', 'Nosotros [nos acostamos](acostarse) tarde.', 'Yo [salgo](salir) a correr.', 'Diego [duerme](dormir) poco.', 'Yo [tengo](tener) un trabajo raro.'] },
+        { t: 'tr', title: 'Ahora tú', te: 'Rewrite with yo', ex: 0, cols: 2, items: [['Diego se levanta tarde.', 'Me levanto tarde.'], ['Diego hace café.', 'Hago café.'], ['Diego sale a correr.', 'Salgo a correr.'], ['Diego vuelve a la una.', 'Vuelvo a la una.'], ['Diego se acuesta a las dos.', 'Me acuesto a las dos.'], ['Diego duerme poco.', 'Duermo poco.']] },
+        { t: 'shadow', items: [['Me levanto a las siete.', 'I get up at seven.'], ['Empiezo a trabajar a las nueve.', 'I start work at nine.'], ['Vuelvo a casa a las seis.', 'I come home at six.'], ['Me acuesto a las once.', 'I go to bed at eleven.']] },
+      ],
+      exit: { items: ['Yo [me] levanto a las ocho.', 'Ella [empieza] a las nueve.(empezar)', 'Yo [vuelvo] a casa tarde.', 'Yo [salgo] con amigos.', 'Nosotros [dormimos] poco.'].map(s => s.replace('.(empezar)', '.')), cando: 'use reflexive and stem-changing verbs.' },
+    },
+    {
+      kind: 'practica', title: '¿Qué hora es?', te: 'Telling the time', time: 25,
+      goal: 'I can tell the time and say what time I do things.',
+      blocks: [
+        { t: 'vocab', title: 'La hora', te: 'The time', icon: '🕐', cols: 4, items: [['Es la una.', '1:00', '🕐'], ['Son las dos.', '2:00', '🕑'], ['Son las tres y media.', '3:30', '🕞'], ['Son las cinco y cuarto.', '5:15', '🕔'], ['Son las siete menos cuarto.', '6:45', '🕡'], ['Son las diez y diez.', '10:10', '🕙'], ['Es mediodía.', '12:00 p.m.', '🕛'], ['Es medianoche.', '12:00 a.m.', '🌙']] },
+        { t: 'tip', kind: 'tip', title: '¿Qué hora es? vs ¿A qué hora…?', text: '***¿Qué hora es?*** → *Son las tres.* (now)  ·  ***¿A qué hora cenas?*** → ***A las*** *nueve.* (at). Add: ***de la mañana / de la tarde / de la noche***.' },
+        { t: 'gap', title: 'Escribe la hora', te: 'Write the time in words', ex: 0, cols: 2, items: ['8:00 → Son las [ocho].', '1:30 → Es la [una y media].', '4:15 → Son las [cuatro y cuarto].', '9:45 → Son las [diez menos cuarto].', '11:20 → Son las [once y veinte].', '7:50 → Son las [ocho menos diez].'] },
+        { t: 'conj', title: 'Verbos de la rutina', te: 'Complete', verbs: [
+          { v: 'levantarse', f: ['me levanto', 'te levantas', 'se levanta', 'nos levantamos', 'os levantáis', 'se levantan'], show: [0, 4] },
+          { v: 'volver (o→ue)', f: ['vuelvo', 'vuelves', 'vuelve', 'volvemos', 'volvéis', 'vuelven'], show: [0, 4] },
+          { v: 'hacer', f: ['hago', 'haces', 'hace', 'hacemos', 'hacéis', 'hacen'], show: [1, 4] },
+        ] },
+        { t: 'phrases', title: '¿Con qué frecuencia?', te: 'How often?', items: [['siempre 🔁', 'always'], ['normalmente', 'usually'], ['a menudo', 'often'], ['a veces', 'sometimes'], ['casi nunca', 'hardly ever'], ['nunca 🚫', 'never']] },
+        { t: 'tr', title: 'Y tú', te: 'Answer with a time or a frequency word', ex: 0, items: [['¿A qué hora te levantas?', 'Me levanto a las siete.'], ['¿Desayunas en casa?', 'Sí, normalmente desayuno en casa.'], ['¿A qué hora empiezas a trabajar o estudiar?', 'Empiezo a las nueve.'], ['¿Haces ejercicio?', 'A veces hago ejercicio.'], ['¿A qué hora te acuestas?', 'Me acuesto a las once.']] },
+        { t: 'scramble', title: 'Ordena', te: 'Put the words in order', ex: 0, cols: 2, items: ['Me levanto a las siete.', 'Nunca desayuno en casa.', 'A veces ceno a las diez.', 'Los sábados duermo mucho.'] },
+        { t: 'match', title: '¿Qué hora es?', te: 'Match the clock and the words', ex: 0, pairs: [['9:30', 'Son las nueve y media.'], ['12:15', 'Son las doce y cuarto.'], ['1:05', 'Es la una y cinco.'], ['4:40', 'Son las cinco menos veinte.'], ['8:55', 'Son las nueve menos cinco.']] },
+      ],
+      exit: { items: ['2:30 → Son las [dos y media].', '¿A qué hora cenas? — [A las] nueve.', '1:00 → [Es] la una.', 'sometimes → [a veces]', '6:45 → Son las siete menos [cuarto].'], cando: 'tell the time and say when I do things.' },
+    },
+    {
+      kind: 'dialogo', title: 'Una videollamada difícil', te: 'Planning across time zones', time: 20,
+      goal: 'I can understand people talking about schedules.',
+      blocks: [
+        { t: 'chat', group: '🌎 Grupo: Los amigos de Sofía', right: ['sam'], lines: [
+          ['sam', '¿Hacemos una videollamada el sábado? ¿A qué hora podéis?'],
+          ['diego', 'Uf… El sábado trabajo de seis de la tarde a una de la mañana. 😩'],
+          ['vale', 'Yo puedo por la mañana. Normalmente me levanto a las nueve.'],
+          ['mateo', 'Ojo: en Bogotá es una hora más que en México. Y en Madrid, ¡siete horas más!'],
+          ['sofia', 'Entonces… ¿a las diez de la mañana en México? Son las once en Bogotá y las cinco de la tarde en Madrid.'],
+          ['diego', 'Perfecto, empiezo a trabajar a las seis. ✅'],
+          ['vale', 'En Buenos Aires son las… ¡la una! Perfecto, después de comer. 😋'],
+          ['sam', '¡Genial! Sábado a las diez (hora de México). ¡Hasta el sábado!'],
+        ] },
+        { t: 'tf', ex: 0, items: [['Diego trabaja el sábado por la tarde y por la noche.', true], ['Vale se levanta normalmente a las siete.', false, 'A las nueve.'], ['En Madrid son siete horas más que en México.', true], ['La videollamada es a las diez en Bogotá.', false, 'A las diez en México; en Bogotá son las once.'], ['Para Vale, la llamada es después de comer.', true]] },
+        { t: 'sched', title: 'Las horas del mundo', te: 'Complete the time-zone table', cols: ['Ciudad', 'Hora de la llamada'], rows: [['🇲🇽 Ciudad de México', '10:00 de la mañana'], ['🇨🇴 Bogotá', '__________'], ['🇦🇷 Buenos Aires', '__________'], ['🇪🇸 Madrid', '__________']] },
+        { t: 'gap', title: '¿Qué dicen?', te: 'Complete from the chat', bank: true, items: ['¿A qué hora [podéis]? 🇪🇸', 'Normalmente me [levanto] a las nueve.', 'Empiezo a [trabajar] a las seis.', 'Es la una, después de [comer].'] },
+        { t: 'role', a: { who: 'sam', title: 'You want a video call', tasks: ['Suggest a day: *¿Hacemos una videollamada el…?*', 'Ask: *¿A qué hora puedes?*', 'Agree on a time.', 'Say goodbye: *¡Hasta el…!*'] }, b: { title: 'You are very busy', text: 'Mon–Fri: you work 9:00–18:00. Saturday morning: yoga.', tasks: ['Say when you work: *Trabajo de… a…*', 'Say when you can: *Puedo el… por la…*', 'Accept or change the time.'] }, solo: 'Write both parts of the conversation (4 lines each) in your notebook.' },
+      ],
+      exit: { items: ['At ten in the morning: [A las] diez de la mañana.', 'Diego [empieza] a trabajar a las seis.', 'one hour more: una hora [más]', 'after lunch: [después] de comer'], cando: 'follow a conversation about times.' },
+      pool: ['Bogotá at 10 a.m. Mexico time → las [once]'],
+    },
+    {
+      kind: 'mundo', title: 'Horarios', te: 'Timetables & days of the week', time: 25,
+      goal: 'I can read a timetable and use the days of the week.',
+      blocks: [
+        { t: 'alpha', title: 'Los días de la semana', te: 'No capital letters!', icon: '📅', cols: 7, items: [['L', 'lunes'], ['M', 'martes'], ['X', 'miércoles'], ['J', 'jueves'], ['V', 'viernes'], ['S', 'sábado'], ['D', 'domingo']] },
+        { t: 'tip', kind: 'tip', title: 'el lunes / los lunes', text: '***el lunes*** = on Monday (this one)  ·  ***los lunes*** = on Mondays (every week). *Los sábados hago yoga.* The weekend = ***el fin de semana***.' },
+        { t: 'sched', title: 'Gimnasio FUERZA', te: 'Gym timetable', cols: ['Clase', 'Días', 'Hora', 'Sala'], rows: [['🧘 Yoga', 'lunes y miércoles', '7:30 – 8:30', 'A'], ['🚴 Spinning', 'martes y jueves', '19:00 – 19:45', 'B'], ['💃 Zumba', 'viernes', '18:15 – 19:15', 'A'], ['🥊 Boxeo', 'sábados', '10:00 – 11:30', 'C'], ['🏊 Natación', 'todos los días', '6:00 – 22:00', 'piscina']] },
+        { t: 'qa', cols: 2, ex: 0, items: [['¿Qué días hay yoga?', 'Los lunes y los miércoles.'], ['¿A qué hora empieza zumba?', 'A las seis y cuarto de la tarde.'], ['¿Cuánto dura ((lasts)) boxeo?', 'Una hora y media.'], ['¿Hay clases los domingos?', 'Solo natación.'], ['¿En qué sala es spinning?', 'En la sala B.'], ['¿A qué hora cierra la piscina?', 'A las diez de la noche.']] },
+        { t: 'write', title: 'Tu semana', te: 'Write one activity for 5 days of your week', frame: ['Los lunes', 'Los martes', 'Los miércoles', 'Los viernes', 'Los fines de semana'], lines: 5 },
+      ],
+      exit: { items: ['Wednesday → [miércoles]', 'on Fridays → [los] viernes', 'the weekend → el fin de [semana]', 'Saturday → [sábado]', 'Thursday → [jueves]'], cando: 'read timetables and use days of the week.' },
+    },
+    {
+      kind: 'hablaescribe', title: 'Un día normal', te: 'Talk & write about your day', time: 25,
+      goal: 'I can describe my typical day in order.',
+      blocks: [
+        { t: 'phrases', items: [['Primero…', 'First…'], ['Después / Luego…', 'Then / After that…'], ['Más tarde…', 'Later…'], ['Por la mañana / tarde / noche…', 'In the morning / afternoon / at night…'], ['Al final del día…', 'At the end of the day…'], ['Los fines de semana…', 'At weekends…']] },
+        { t: 'fsw', solo: 'Answer each question about yourself. Then guess Diego\'s answers from his post on sheet 2!', items: [['se levanta antes de las 7', '¿Te levantas antes de las siete?'], ['nunca desayuna'], ['hace ejercicio por la mañana'], ['se acuesta después de las 12'], ['duerme la siesta 😴']] },
+        { t: 'talk', secs: 60, prompt: 'Describe your **typical weekday**, from morning to night. Use at least **4 sequence words** and **3 times**.' },
+        { t: 'write', title: 'Mi día normal', te: 'Write about your day (60+ words)', lines: 7, check: ['4 sequence words', '3 times (a las…)', '2 reflexive verbs', '1 stem-change verb', '1 frequency word'] },
+      ],
+      exit: { items: ['First → [Primero]', 'Then → [Después|Luego]', 'nap → la [siesta]', 'Los fines de semana me [levanto] tarde.'], cando: 'describe my typical day.' },
+    },
+    {
+      kind: 'juego', title: 'Reloj loco', te: 'Crazy clock: puzzles', time: 20,
+      goal: 'I can recall routine verbs and times fast.',
+      blocks: [
+        { t: 'cross', items: [['ducharse', '🚿'], ['desayunar', '🥐'], ['dormir', '😴'], ['cenar', '🍝'], ['trabajar', '💻'], ['estudiar', '📚'], ['siempre', '🔁 always'], ['nunca', '🚫 never'], ['lunes', 'day after domingo'], ['noche', '🌙']] },
+        { t: 'cipher', text: 'A quien madruga, Dios lo ayuda.', then: 'This is a famous Spanish saying (*madrugar* = to get up very early). What\'s the English version?', thenA: 'The early bird catches the worm.' },
+      ],
+      exit: { items: ['🥐 → [desayunar]', '12:00 p.m. → Es [mediodía].', 'Yo [duermo] ocho horas.'], cando: 'recall routine words and times.' },
+    },
+    {
+      kind: 'repaso', title: 'Repaso: Mi día', te: 'Module 5 review', time: 30, scoring: true, redo: 'sheets 2 and 3',
+      goal: 'I can show what I learned in Module 5 (80%+ to move on).',
+      blocks: [
+        { t: 'vocabtest', n: 8, prev: 4 },
+        { t: 'gap', title: 'Verbos', te: 'Complete', cols: 2, items: ['Yo [me levanto](levantarse) a las 7.', 'Ella [empieza](empezar) a las 9.', 'Nosotros [volvemos](volver) tarde.', 'Yo [hago](hacer) ejercicio.', 'Ellos [se acuestan](acostarse) a las 11.', 'Tú [duermes](dormir) mucho.'] },
+        { t: 'gap', title: 'La hora', te: 'Write in words', cols: 2, items: ['3:00 → Son las [tres].', '1:15 → Es la [una y cuarto].', '7:30 → Son las [siete y media].', '8:45 → Son las [nueve menos cuarto].'] },
+        { t: 'choose', title: 'Días y frecuencia', te: 'Circle', cols: 2, items: ['{Los*|El} sábados hago yoga.', 'El día después del martes es el {miércoles*|jueves}.', 'Never = {nunca*|siempre}', 'Weekend = el fin de {semana*|día}'] },
+        { t: 'cando' }, { t: 'score' }, { t: 'beyond' },
+      ],
+    },
+  ],
+};
