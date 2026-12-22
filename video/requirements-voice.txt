@@ -1,0 +1,8 @@
+# only needed to re-synthesise the narration (audio/narrate.py). Python 3.12 exactly: Kokoro does not support 3.13.
+-r requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.7.1+cpu
+kokoro==0.9.4
+misaki==0.9.4
+transformers==5.27.1
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

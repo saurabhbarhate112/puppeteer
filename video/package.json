@@ -1,0 +1,17 @@
+{
+  "name": "four-billion-years",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A two-minute animated film, generated entirely from code.",
+  "type": "module",
+  "scripts": {
+    "narrate": "python3 audio/narrate.py",
+    "score": "python3 audio/score.py",
+    "render": "node src/render.js",
+    "still": "node src/still.js",
+    "build": "bash build.sh"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1"
+  }
+}

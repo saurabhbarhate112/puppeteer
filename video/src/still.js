@@ -1,0 +1,6 @@
+// still.js — contact sheets for review.  node src/still.js out.png t1 t2 …  |  --range a b step  [--cols n] [--w px]
+import { writeFileSync } from 'node:fs'; import { createCanvas } from '@napi-rs/canvas'; import { frame } from './film.js';
+const a = process.argv.slice(2), out = a.shift(); let cols = 4, w = 480, ts = []; while (a.length) { const v = a.shift(); if (v === '--cols') cols = +a.shift(); else if (v === '--w') w = +a.shift(); else if (v === '--range') { const [p, q, s] = [+a.shift(), +a.shift(), +a.shift()]; for (let t = p; t < q - 1e-6; t += s) ts.push(+t.toFixed(3)); } else ts.push(+v); }
+cols = Math.min(cols, ts.length); const h = Math.round(w * 9 / 16), rows = Math.ceil(ts.length / cols), S = createCanvas(cols * w, rows * h), s = S.getContext('2d'), F = createCanvas(1920, 1080), f = F.getContext('2d'); s.imageSmoothingQuality = 'high'; let ms = 0;
+ts.forEach((t, i) => { const p = performance.now(); frame(f, t); F.data(); ms += performance.now() - p; const X = (i % cols) * w, Y = Math.floor(i / cols) * h; s.drawImage(F, X, Y, w, h); if (ts.length > 1) { s.fillStyle = 'rgba(0,0,0,.55)'; s.fillRect(X, Y, 52, 16); s.fillStyle = '#fff'; s.font = '12px sans-serif'; s.fillText(t.toFixed(2), X + 4, Y + 12); } });
+writeFileSync(out, S.toBuffer('image/png')); console.log(`${ts.length} frames, ${(ms / ts.length).toFixed(0)} ms/frame`);

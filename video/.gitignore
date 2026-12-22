@@ -1,0 +1,7 @@
+node_modules/
+.venv/
+out/chunks/
+out/*.wav
+assets/mix.wav
+*.tmp.mkv
+__pycache__/
