@@ -10,9 +10,10 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist node_modules\fastify (
+node scripts\complete.mjs
+if errorlevel 1 (
   echo.
-  echo   Installing. This happens once and needs the internet...
+  echo   Installing. This happens once, and after some updates. It needs the internet...
   echo.
   call npm ci --no-audit --no-fund
   if errorlevel 1 (
