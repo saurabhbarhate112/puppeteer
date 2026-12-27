@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import fs from 'node:fs';
 import type { FieldDef, Filter } from '../../shared/types.ts';
 import { kindOf } from '../../shared/filter.ts';
-import { db, json, marks, now, q as ident } from '../db/index.ts';
+import { db, groupsOf, inSlices, json, marks, now, q as ident } from '../db/index.ts';
 import { getField, getModule, hasModule, modules, pipelines, table } from '../meta/service.ts';
 import { can, canRecord, fieldAccess, isAdmin, need, needRecord, userName, usersById, visibility, type Ctx } from '../core/access.ts';
 import { audit } from '../core/audit.ts';
@@ -372,9 +372,9 @@ export default async function records(api: FastifyInstance): Promise<void> {
       case 'convert':
         if (module !== 'leads') throw bad('Only leads can be converted');
         r = await eachRecord(ids, (x) => void convertLead(ctx, x, { createDeal: !!b.values?.createDeal }), progress); break;
-      case 'delete': { r = { done: 0, failed: 0, errors: [] }; for (let i = 0; i < ids.length; i += 200) { const n = deleteRecords(ctx, module, ids.slice(i, i + 200)); r.done += n; r.failed += Math.min(200, ids.length - i) - n; progress?.(Math.min(ids.length, i + 200)); await new Promise((f) => setImmediate(f)); } break; }
-      case 'restore': { const n = restoreRecords(ctx, module, ids); r = { done: n, failed: ids.length - n, errors: [] }; break; }
-      case 'purge': { let n = 0; for (let i = 0; i < ids.length; i += 200) { n += purgeRecords(ctx, module, ids.slice(i, i + 200)); await new Promise((f) => setImmediate(f)); } r = { done: n, failed: ids.length - n, errors: [] }; break; }
+      case 'delete': { r = { done: 0, failed: 0, errors: [] }; await inSlices(groupsOf(ids, 20), (x) => { const n = deleteRecords(ctx, module, x); r.done += n; r.failed += x.length - n; }, { between: (n) => progress?.(Math.min(ids.length, n * 20)) }); break; }
+      case 'restore': { let n = 0; await inSlices(groupsOf(ids, 20), (x) => { n += restoreRecords(ctx, module, x); }); r = { done: n, failed: ids.length - n, errors: [] }; break; }
+      case 'purge': { let n = 0; await inSlices(groupsOf(ids, 20), (x) => { n += purgeRecords(ctx, module, x); }); r = { done: n, failed: ids.length - n, errors: [] }; break; }
     }
     if (ids.length > 1) audit(ctx, `bulk.${b.action}`, { module, name: m.plural, details: { selected: ids.length, changed: r!.done, values: b.action === 'update' ? Object.keys(b.values!) : undefined } });
     afterBulk(ctx, module);

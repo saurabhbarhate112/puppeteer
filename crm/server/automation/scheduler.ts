@@ -1,7 +1,7 @@
 /** The clock: per-minute and nightly housekeeping. Catches up after the computer has been asleep or off. */
 import { addDays, dateIn, diffDays, partsIn, today, zonedToUtc } from '../../shared/dates.ts';
 import { config } from '../config.ts';
-import { db, json, now } from '../db/index.ts';
+import { db, groupsOf, inSlices, json, now } from '../db/index.ts';
 import { modules, table } from '../meta/service.ts';
 import { ctxFor, systemCtx } from '../core/access.ts';
 import { audit } from '../core/audit.ts';
@@ -73,13 +73,13 @@ export async function nightly(force = false): Promise<void> {
     for (const m of volatileModules()) {
       const ctx = systemCtx();
       const ids = db.all(`SELECT id FROM ${table(m.key)} WHERE deleted_at IS NULL`).map((r) => r.id);
-      for (let i = 0; i < ids.length; i += 300) { db.tx(() => ids.slice(i, i + 300).forEach((id) => recalc(ctx, m.key, id))); await new Promise((r) => setImmediate(r)); }
+      await inSlices(ids, (id) => recalc(ctx, m.key, id));
     }
   });
   await guard('scores', () => { for (const r of db.all('SELECT DISTINCT module FROM scoring_rules WHERE active = 1')) enqueue('scoring.recalc', { module: r.module }); });
-  await guard('recycle bin', () => {
+  await guard('recycle bin', async () => {
     const cut = new Date(Date.now() - 60 * 864e5).toISOString();
-    for (const m of modules()) { const ids = db.all(`SELECT id FROM ${table(m.key)} WHERE deleted_at IS NOT NULL AND deleted_at < ? LIMIT 5000`, [cut]).map((r) => r.id); if (ids.length) purgeRecords(systemCtx(), m.key, ids); }
+    for (const m of modules()) { const ids = db.all(`SELECT id FROM ${table(m.key)} WHERE deleted_at IS NOT NULL AND deleted_at < ? LIMIT 5000`, [cut]).map((r) => r.id); await inSlices(groupsOf(ids, 20), (x) => void purgeRecords(systemCtx(), m.key, x)); }
   });
   await guard('cleanup', () => {
     const old = (d: number) => new Date(Date.now() - d * 864e5).toISOString();

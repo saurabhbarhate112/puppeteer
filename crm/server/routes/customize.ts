@@ -1,7 +1,7 @@
 /** Shaping the CRM without code: list views, modules, fields, layouts, rules, pipelines, menus. */
 import type { FastifyInstance } from 'fastify';
 import type { FieldDef, FieldType } from '../../shared/types.ts';
-import { db, json, q as ident } from '../db/index.ts';
+import { db, inSlices, json, q as ident } from '../db/index.ts';
 import { checkOptions, createField, createModule, deleteField, deleteModule, fieldMap, getField, getModule, hasModule, invalidateMeta, layoutsOf, modules, picklistSets, pipelines, table } from '../meta/service.ts';
 import { renameOptions } from '../meta/rename.ts';
 import { invalidateAccess, isAdmin, need, requireAdmin, systemCtx, userName, type Ctx } from '../core/access.ts';
@@ -112,14 +112,7 @@ export default async function customize(api: FastifyInstance): Promise<void> {
       return;
     }
     if (fd.type !== 'formula') return;
-    let last = 0;
-    for (;;) {
-      const rows = db.all(`SELECT id FROM ${table(module)} WHERE id > ? AND deleted_at IS NULL ORDER BY id LIMIT 500`, [last]);
-      if (!rows.length) return;
-      db.tx(() => { for (const r of rows) recalc(ctx, module, r.id); });
-      last = rows[rows.length - 1].id;
-      await new Promise((r) => setImmediate(r));
-    }
+    await inSlices(db.all(`SELECT id FROM ${table(module)} WHERE deleted_at IS NULL ORDER BY id`), (r) => recalc(ctx, module, r.id));
   }
   api.post('/setup/modules/:module/fields', async (req: any) => {
     const ctx = admin(req), { module } = req.params, b = parse(fbody, req.body), o = clean(b.options);

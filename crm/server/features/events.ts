@@ -1,7 +1,7 @@
 /** Everyday side effects of working with records: who gets told, notes and mentions, follow-up tasks, territories. */
 import type { Filter } from '../../shared/types.ts';
 import { addDays, today } from '../../shared/dates.ts';
-import { db, json, now } from '../db/index.ts';
+import { db, inSlices, json, now } from '../db/index.ts';
 import { getField, getModule, hasModule, table } from '../meta/service.ts';
 import { canRecord, isAdmin, needRecord, systemCtx, userName, usersById, type Ctx } from '../core/access.ts';
 import { audit } from '../core/audit.ts';
@@ -26,20 +26,14 @@ export function territoryOf(ctx: Ctx, module: string, rec: any): number | null {
 }
 /** Re-run the rules over existing records, e.g. after the rules change. */
 export async function applyTerritories(ctx: Ctx, module: string): Promise<number> {
-  let n = 0, last = 0;
-  for (;;) {
-    const rows = db.all(`SELECT id FROM ${table(module)} WHERE id > ? AND deleted_at IS NULL ORDER BY id LIMIT 300`, [last]);
-    if (!rows.length) return n;
-    db.tx(() => {
-      for (const r of rows) {
-        const rec = load(module, r.id)!;
-        const t = territoryOf(ctx, module, rec);
-        if (t !== (rec.territory_id ?? null)) { db.run(`UPDATE ${table(module)} SET territory_id = ? WHERE id = ?`, [t, r.id]); n++; }
-      }
-    });
-    last = rows[rows.length - 1].id;
-    await new Promise((r) => setImmediate(r));
-  }
+  let n = 0;
+  await inSlices(db.all(`SELECT id FROM ${table(module)} WHERE deleted_at IS NULL ORDER BY id`), (r) => {
+    const rec = load(module, r.id);
+    if (!rec) return;
+    const t = territoryOf(ctx, module, rec);
+    if (t !== (rec.territory_id ?? null)) { db.run(`UPDATE ${table(module)} SET territory_id = ? WHERE id = ?`, [t, r.id]); n++; }
+  });
+  return n;
 }
 
 /* ---------- notes ---------- */

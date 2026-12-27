@@ -1,6 +1,6 @@
 /** Lead scoring: points for who someone is (rules) and what they do (signals such as opening an email). */
 import type { Filter } from '../../shared/types.ts';
-import { db, json, now } from '../db/index.ts';
+import { db, inSlices, json, now } from '../db/index.ts';
 import { hasModule, table } from '../meta/service.ts';
 import { systemCtx, type Ctx } from '../core/access.ts';
 import { hooks } from '../core/hooks.ts';
@@ -46,13 +46,10 @@ export function registerScoring(): void {
   onJob('scoring.recalc', async ({ module }) => {
     if (!hasModule(module)) return;
     const ctx = systemCtx();
-    let last = 0;
-    for (;;) {
-      const rows = db.all(`SELECT id FROM ${table(module)} WHERE id > ? AND deleted_at IS NULL ORDER BY id LIMIT 300`, [last]);
-      if (!rows.length) return;
-      db.tx(() => { for (const r of rows) { const rec = load(module, r.id)!; const s = computeScore(ctx, module, rec); if (s !== rec.score) db.run(`UPDATE ${table(module)} SET score = ? WHERE id = ?`, [s, r.id]); } });
-      last = rows[rows.length - 1].id;
-      await new Promise((r) => setImmediate(r));
-    }
+    await inSlices(db.all(`SELECT id FROM ${table(module)} WHERE deleted_at IS NULL ORDER BY id`), (r) => {
+      const rec = load(module, r.id);
+      if (!rec) return; // deleted for good in the meantime
+      const s = computeScore(ctx, module, rec); if (s !== rec.score) db.run(`UPDATE ${table(module)} SET score = ? WHERE id = ?`, [s, r.id]);
+    });
   });
 }

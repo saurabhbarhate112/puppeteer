@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { kindOf } from '../../shared/filter.ts';
 import { config } from '../config.ts';
-import { db, json, now } from '../db/index.ts';
+import { db, groupsOf, inSlices, json, now } from '../db/index.ts';
 import { getField, getModule, modules, table } from '../meta/service.ts';
 import { can, fieldAccess, isAdmin, need, requireAdmin, userName, usersById, visibility, visibleModules, type Ctx } from '../core/access.ts';
 import { audit } from '../core/audit.ts';
@@ -85,7 +85,7 @@ export default async function data(api: FastifyInstance): Promise<void> {
   api.get('/imports/:id', async (req: any) => { const i = mine(req.ctx, num(req.params.id)); return { ...view(i), errors: json<any[]>(i.errors, []).slice(0, 200) }; });
   api.get('/imports/:id/errors.csv', async (req: any, reply) => { const i = mine(req.ctx, num(req.params.id)); return give(reply, await tableFile([['Row', 'Problem'], ...json<any[]>(i.errors, []).map((e) => [e.row, e.message])], 'csv'), `${i.file_name} problems`, 'csv'); });
   api.post('/imports/:id/cancel', async (req: any) => { const i = mine(req.ctx, num(req.params.id)); if (!['queued', 'running'].includes(i.status)) throw bad('This import has already finished'); db.run("UPDATE imports SET status = 'cancelled' WHERE id = ?", [i.id]); return { ok: true }; });
-  api.post('/imports/:id/undo', async (req: any) => { mine(req.ctx, num(req.params.id)); return { removed: undoImport({ ...req.ctx, perms: isAdmin(req.ctx, 'data') ? { ...req.ctx.perms, admin: { ...req.ctx.perms.admin, setup: true } } : req.ctx.perms }, num(req.params.id)) }; });
+  api.post('/imports/:id/undo', async (req: any) => { mine(req.ctx, num(req.params.id)); return { removed: await undoImport({ ...req.ctx, perms: isAdmin(req.ctx, 'data') ? { ...req.ctx.perms, admin: { ...req.ctx.perms.admin, setup: true } } : req.ctx.perms }, num(req.params.id)) }; });
   /** An empty spreadsheet with the right column names. */
   api.get('/import/:module/template', async (req: any, reply) => { need(req.ctx, req.params.module, 'import'); const m = getModule(req.params.module); return give(reply, await tableFile([importable(req.ctx, m.key).filter((x) => x.key !== 'created_at').map((x) => x.label)], 'xlsx'), `${m.plural} template`, 'xlsx'); });
 
@@ -110,7 +110,7 @@ export default async function data(api: FastifyInstance): Promise<void> {
     requireAdmin(ctx, 'data');
     let n = 0;
     if (req.body?.all) {
-      for (const m of modules()) for (;;) { const ids = db.all(`SELECT id FROM ${table(m.key)} WHERE deleted_at IS NOT NULL LIMIT 500`).map((r) => r.id); if (!ids.length) break; n += purgeRecords(ctx, m.key, ids); await new Promise((r) => setImmediate(r)); }
+      for (const m of modules()) await inSlices(groupsOf(db.all(`SELECT id FROM ${table(m.key)} WHERE deleted_at IS NOT NULL`).map((r) => r.id), 20), (ids) => { n += purgeRecords(ctx, m.key, ids); });
     } else for (const [m, ids] of byModule(parse(picks, req.body?.items))) n += purgeRecords(ctx, getModule(m).key, db.all(`SELECT id FROM ${table(m)} WHERE deleted_at IS NOT NULL AND id IN (SELECT value FROM json_each(?))`, [JSON.stringify(ids)]).map((r) => r.id));
     return { removed: n };
   });

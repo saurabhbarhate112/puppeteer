@@ -174,3 +174,16 @@ export function json<T>(v: unknown, fallback: T): T {
 }
 /** Escape LIKE wildcards; use with ESCAPE '\\'. */
 export const like = (s: string) => s.replace(/[\\%_]/g, (c) => '\\' + c);
+
+/** A moment in which other requests get their turn. */
+export const breathe = () => new Promise<void>((r) => setTimeout(r, 4));
+/** Work through a long list in transactions of about 25 ms, so nobody else notices.
+ *  `inside` runs at the end of each transaction with the number done so far; `between` runs after it and may return false to stop. */
+export async function inSlices<T>(items: T[], each: (x: T, i: number) => void, o: { inside?: (done: number) => void; between?: (done: number) => boolean | void } = {}): Promise<void> {
+  for (let i = 0; i < items.length;) {
+    db.tx(() => { const end = performance.now() + 25; do each(items[i], i++); while (i < items.length && performance.now() < end); o.inside?.(i); });
+    if (o.between?.(i) === false) return;
+    await breathe();
+  }
+}
+export const groupsOf = <T>(list: T[], n: number): T[][] => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, (i + 1) * n));

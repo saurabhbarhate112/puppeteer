@@ -5,7 +5,7 @@ import Papa from 'papaparse';
 import readXlsx from 'read-excel-file/node';
 import type { FieldDef } from '../../shared/types.ts';
 import { config } from '../config.ts';
-import { db, json, now, q } from '../db/index.ts';
+import { db, groupsOf, inSlices, json, now, q } from '../db/index.ts';
 import { getField, getModule, hasModule, modules, table } from '../meta/service.ts';
 import { ctxFor, fieldAccess, need, usersById, type Ctx } from '../core/access.ts';
 import { audit } from '../core/audit.ts';
@@ -160,11 +160,8 @@ export async function runImport(id: number): Promise<void> {
     const cols = headers.map((h, i) => ({ i, key: o.mapping[h] })).filter((c) => c.key).map((c) => ({ ...c, fd: getField(module, c.key) }));
     const match = o.matchBy ? getField(module, o.matchBy) : undefined;
     const cache = new Map<string, any>([['_import', id]]);
-    const CHUNK = 250;
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      db.tx(() => {
-        rows.slice(i, i + CHUNK).forEach((r, j) => {
-          const n = i + j + 2;
+    await inSlices(rows, (r, i) => {
+          const n = i + 2;
           try {
             db.tx(() => {
               const v: any = {};
@@ -204,13 +201,13 @@ export async function runImport(id: number): Promise<void> {
             st.failed++;
             if (errors.length < 1000) errors.push({ row: n, message: e.message });
           }
-        });
-        db.run('UPDATE imports SET created = ?, updated = ?, skipped = ?, failed = ?, errors = ? WHERE id = ?', [st.created, st.updated, st.skipped, st.failed, JSON.stringify(errors), id]);
-      });
-      emit({ type: 'progress', userId: row.user_id, data: { kind: 'import', id, done: Math.min(rows.length, i + CHUNK), total: rows.length } });
-      await new Promise((r) => setImmediate(r));
-      if (db.value('SELECT status FROM imports WHERE id = ?', [id]) === 'cancelled') break;
-    }
+    }, {
+      inside: () => db.run('UPDATE imports SET created = ?, updated = ?, skipped = ?, failed = ?, errors = ? WHERE id = ?', [st.created, st.updated, st.skipped, st.failed, JSON.stringify(errors), id]),
+      between: (done) => {
+        emit({ type: 'progress', userId: row.user_id, data: { kind: 'import', id, done, total: rows.length } });
+        return db.value('SELECT status FROM imports WHERE id = ?', [id]) !== 'cancelled';
+      },
+    });
     for (const x of modules()) for (const fd of x.fields) if (fd.type === 'rollup' && fd.options.rollup?.module === module) refreshRollup(ctx, fd);
     db.run("UPDATE imports SET status = CASE status WHEN 'cancelled' THEN 'cancelled' ELSE 'done' END, done_at = ? WHERE id = ?", [now(), id]);
     db.exec('PRAGMA optimize');
@@ -227,17 +224,14 @@ export async function runImport(id: number): Promise<void> {
 }
 
 /** Remove everything an import added (records it updated are left alone). */
-export function undoImport(ctx: Ctx, id: number): number {
+export async function undoImport(ctx: Ctx, id: number): Promise<number> {
   const r = db.get('SELECT * FROM imports WHERE id = ?', [id]);
   if (!r || (r.user_id !== ctx.user.id && !ctx.perms.admin.setup)) throw notFound();
   if (!['done', 'cancelled'].includes(r.status)) throw bad(r.status === 'undone' ? 'This import was already undone' : 'Wait for the import to finish');
   need(ctx, r.module, 'delete');
   let n = 0;
+  for (const m of modules()) await inSlices(groupsOf(db.all(`SELECT id FROM ${table(m.key)} WHERE import_id = ? AND deleted_at IS NULL`, [id]).map((x) => x.id), 20), (ids) => { n += deleteRecords({ ...ctx, system: true }, m.key, ids); });
   db.tx(() => {
-    for (const m of modules()) {
-      const ids = db.all(`SELECT id FROM ${table(m.key)} WHERE import_id = ? AND deleted_at IS NULL`, [id]).map((x) => x.id);
-      if (ids.length) n += deleteRecords({ ...ctx, system: true }, m.key, ids);
-    }
     db.run("UPDATE imports SET status = 'undone' WHERE id = ?", [id]);
     audit(ctx, 'data.import.undo', { module: r.module, details: { file: r.file_name, removed: n } });
   });

@@ -5,7 +5,7 @@ import { matches } from '../../shared/filter.ts';
 import { evalFormula, formulaFields, isVolatile, parseFormula } from '../../shared/formula.ts';
 import { today } from '../../shared/dates.ts';
 import { totals, lineAmounts, round2, type LineItem } from '../../shared/money.ts';
-import { db, json, now, q, type Row } from '../db/index.ts';
+import { db, inSlices, json, now, q, type Row } from '../db/index.ts';
 import { nextIds } from '../db/schema.ts';
 import { fieldMap, findStage, getField, getModule, hasModule, layoutRulesOf, layoutsOf, metaVersion, modules, table, validationOf } from '../meta/service.ts';
 import { can, canRecord, fieldAccess, isAdmin, need, needRecord, userName, usersById, visibility, type Ctx } from './access.ts';
@@ -524,19 +524,13 @@ export interface BulkResult { done: number; failed: number; errors: { id: number
 /** Apply `fn` to many records in small transactions, letting other requests through in between. */
 export async function eachRecord(ids: number[], fn: (id: number) => void, onProgress?: (n: number) => void): Promise<BulkResult> {
   const out: BulkResult = { done: 0, failed: 0, errors: [] };
-  for (let i = 0; i < ids.length; i += 100) {
-    db.tx(() => {
-      for (const id of ids.slice(i, i + 100)) {
-        try { db.tx(() => fn(id)); out.done++; } catch (e) {
-          if (!(e instanceof AppError)) throw e;
-          out.failed++;
-          if (out.errors.length < 50) out.errors.push({ id, message: e.message });
-        }
-      }
-    });
-    onProgress?.(Math.min(ids.length, i + 100));
-    await new Promise((r) => setImmediate(r));
-  }
+  await inSlices(ids, (id) => {
+    try { db.tx(() => fn(id)); out.done++; } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      out.failed++;
+      if (out.errors.length < 50) out.errors.push({ id, message: e.message });
+    }
+  }, { between: (n) => onProgress?.(n) });
   return out;
 }
 
