@@ -1,7 +1,6 @@
 import { db, json, marks, now } from '../db/index.ts';
 import { usersById } from './access.ts';
 import { emit } from './bus.ts';
-import { getSecret } from './settings.ts';
 
 /** Every notification people can switch on or off, per channel. `email` = default for the email channel. */
 export const NOTIFY_TYPES = {
@@ -31,6 +30,6 @@ export function notify(userIds: (number | null | undefined)[], type: NotifyType,
       const nid = db.insert('notifications', n);
       db.afterCommit(() => emit({ type: 'notification', userId: id, data: { ...n, id: nid, read: 0 } }));
     }
-    if ((p.email ?? NOTIFY_TYPES[type].email) && getSecret('smtp')) mailer?.(id, title, x.body ?? '', x.module, x.recordId);
+    if ((p.email ?? NOTIFY_TYPES[type].email)) mailer?.(id, title, x.body ?? '', x.module, x.recordId);
   }
 }

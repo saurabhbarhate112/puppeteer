@@ -12,7 +12,7 @@ export interface Boot {
   org: { company: string; currency: string; locale: string; dateFormat: 'dmy' | 'mdy' | 'ymd'; weekStart: number; fiscalStart: number; timezone: string; accent: string; logo: boolean; baseUrl: string };
   modules: ModuleDef[]; layouts: Record<string, Layout[]>; layoutRules: Record<string, LayoutRule[]>; pipelines: Pipeline[];
   currencies: { code: string; name: string; symbol?: string; rate?: number }[]; users: { id: number; name: string; active: boolean }[]; tags: { name: string; color: string }[]; ownValues: { key: string; label: string }[]; webTabs: { id: number; name: string; url: string; icon: string }[];
-  unread: number; approvals: number; can: { email: boolean; sms: boolean; ai: boolean; chat: boolean; portal: boolean }; session: string;
+  unread: number; approvals: number; can: { email: boolean; sms: boolean; ai: boolean; microsoft: boolean; chat: boolean; portal: boolean }; session: string;
 }
 export const client = new QueryClient({
   defaultOptions: { queries: { staleTime: 20_000, gcTime: 10 * 60_000, retry: (n, e) => n < 2 && e instanceof ApiError && (e.status === 0 || e.status >= 502), refetchOnWindowFocus: true, networkMode: 'always' }, mutations: { networkMode: 'always' } },

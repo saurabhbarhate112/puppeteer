@@ -1,0 +1,12 @@
+services:
+  crm:
+    build: .
+    image: hearth-crm
+    restart: unless-stopped
+    ports:
+      # Only this computer can open it. Remove "127.0.0.1:" to let your network in (read docs/ADMIN.md first).
+      - "127.0.0.1:4600:4600"
+    volumes:
+      - crm-data:/data
+volumes:
+  crm-data:

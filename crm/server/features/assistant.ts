@@ -24,7 +24,7 @@ export const aiReady = () => { const c = getSecret<AiConfig>('ai'); return !!c &
 
 async function ask(system: string, prompt: string, schema?: object, override?: AiConfig): Promise<string> {
   const c = override ?? getSecret<AiConfig>('ai');
-  if (!c) throw bad('The assistant is not set up. An administrator can add it in Settings → Integrations.');
+  if (!c) throw bad('The assistant is not set up. An administrator can add it in Settings → Connections.');
   return c.provider === 'ollama' ? askLocal(c, system, prompt, schema) : askClaude(c, system, prompt, schema);
 }
 
@@ -39,7 +39,7 @@ async function askClaude(c: AiConfig, system: string, prompt: string, schema?: o
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
     }).finalMessage();
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) throw bad('Claude did not accept the API key. Check it in Settings → Integrations.');
+    if (e instanceof Anthropic.AuthenticationError) throw bad('Claude did not accept the API key. Check it in Settings → Connections.');
     if (e instanceof Anthropic.NotFoundError) throw bad(`Claude does not offer the model “${c.model || DEFAULT_MODEL}” to this key`);
     if (e instanceof Anthropic.RateLimitError) throw new AppError(429, 'The assistant is busy right now. Try again in a minute.');
     if (e instanceof Anthropic.APIConnectionError) throw new AppError(502, 'Could not reach Claude. Check this computer’s internet connection.');

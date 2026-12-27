@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { SMTPServer } from 'smtp-server';
 import { base, drainJobs, setup } from '../helper.ts';
 import { person, step } from './browser.ts';
+import { approve, CLIENT, loginUrl, SECRET } from '../microsoft.ts';
 
 const admin = await setup(), mail: { to: string[]; text: string }[] = [];
 const smtp = new SMTPServer({ authOptional: true, disabledCommands: ['STARTTLS'], closeTimeout: 200, onData(s, session, done) { let t = ''; s.on('data', (d) => (t += d)); s.on('end', () => { mail.push({ to: session.envelope.rcptTo.map((x) => x.address), text: t }); done(); }); } });
@@ -75,4 +76,23 @@ step('the customer portal: invite, set a password, see an invoice, send a questi
   await guest.getByRole('button').last().click();
   await guest.sees('Spring order'); await guest.sees(/200/);
   assert.ok(inv);
+});
+
+step('connect an Outlook mailbox by signing in at Microsoft', async () => {
+  const local = base.replace('127.0.0.1', 'localhost'), m = await person({ ctx: {} }), cookies = await m.context().cookies();
+  await m.context().addCookies(cookies.map((c: any) => ({ ...c, domain: 'localhost' })));
+  const settle = () => m.settle();
+  await m.goto(`${local}/settings/mailboxes`); await settle();
+  await m.press('Connect a mailbox', { nth: 0 }); await m.press(/Outlook/);
+  await m.sees('Set it up in Connections'); assert.ok(await m.getByRole('button', { name: 'Sign in with Microsoft' }).isDisabled());
+  await m.getByRole('link', { name: 'Set it up in Connections' }).click(); await settle();
+  await m.locator('.set-row', { hasText: 'Microsoft 365' }).getByRole('button').click();
+  assert.equal(await m.locator('dialog[open] .steps input').inputValue(), `${local}/oauth/microsoft`);
+  await m.fill(/client\) ID/, CLIENT); await m.fill(/tenant\) ID/, 'contoso.example'); await m.fill(/^Client secret/, SECRET); await m.save(/^(Connect|Save)$/);
+  let agree = false; // Microsoft's page: the person agrees, or closes it
+  await m.route(`${loginUrl}/**`, (r: any) => { const q = new URL(r.request().url()).searchParams, back = agree ? new URLSearchParams(approve(r.request().url())) : new URLSearchParams({ state: q.get('state')!, error: 'access_denied', error_description: 'The user has denied access' }); return r.fulfill({ status: 302, headers: { location: `${q.get('redirect_uri')}?${back}` } }); });
+  const signIn = async () => { await m.goto(`${local}/settings/mailboxes`); await settle(); await m.press('Connect a mailbox', { nth: 0 }); await m.press(/Outlook/); await m.fill('Email address', 'ada@contoso.example'); await m.press('Sign in with Microsoft'); };
+  await signIn(); await m.sees('You cancelled the sign-in.'); await m.press('Back to email accounts');
+  agree = true; await signIn(); await m.waitForURL('**/settings/mailboxes'); await m.sees(/ada@contoso\.example · sends and receives/);
+  assert.ok((await admin.get('/mailboxes')).some((b: any) => b.microsoft && b.email === 'ada@contoso.example'));
 });

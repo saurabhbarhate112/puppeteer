@@ -23,7 +23,8 @@ import { createBackup, deleteBackup, download, importBackup, listBackups, restor
 import { csvCell, exportEverything } from '../features/exporter.ts';
 import { applyTerritories, invalidateTerritories } from '../features/events.ts';
 import { postChat, webhookSecret, type ChatConfig, type TwilioConfig } from '../features/integrations.ts';
-import { systemEmail, systemMailReady, testSmtp, type Smtp } from '../mail/send.ts';
+import type { MicrosoftApp } from '../mail/microsoft.ts';
+import { companySender, systemEmail, systemMailReady, testSmtp, type Smtp } from '../mail/send.ts';
 import { decideEntry, FORM_DEFAULTS, FORM_TYPES } from '../public/forms.ts';
 import { invitePortal, portalSettings } from '../public/portal.ts';
 import { addSample, removeSample, sampleCount } from '../seed/sample.ts';
@@ -292,8 +293,9 @@ export default async function admin(api: FastifyInstance): Promise<void> {
   const HIDDEN = '••••••••';
   api.get('/admin/integrations', async (req: any) => {
     setup(req);
-    const s = getSecret<Smtp>('smtp'), c = getSecret<ChatConfig>('chat'), t = getSecret<TwilioConfig>('twilio'), a = getSecret<AiConfig>('ai');
+    const s = getSecret<Smtp>('smtp'), c = getSecret<ChatConfig>('chat'), t = getSecret<TwilioConfig>('twilio'), a = getSecret<AiConfig>('ai'), ms = getSecret<MicrosoftApp>('microsoft'), sender = s ? null : companySender();
     return {
+      microsoft: ms && { ...ms, secret: HIDDEN }, sender: sender && sender.smtp.fromEmail,
       smtp: s && { ...s, pass: s.pass ? HIDDEN : '' }, chat: c && { kind: c.kind, url: c.url.replace(/^(https:\/\/[^/]+\/).*/, '$1…') }, twilio: t && { ...t, token: HIDDEN, hook: `${baseUrl()}/hooks/twilio` },
       ai: a && { ...a, apiKey: a.apiKey ? HIDDEN : '' }, defaultModel: DEFAULT_MODEL, webhookSecret: webhookSecret(), baseUrl: baseUrl(), api: `${baseUrl()}/api`,
     };
@@ -323,6 +325,13 @@ export default async function admin(api: FastifyInstance): Promise<void> {
     saveSecret(ctx, 'twilio', b);
     return { ok: true };
   });
+  api.put('/admin/integrations/microsoft', async (req: any) => {
+    const ctx = setup(req), old = getSecret<MicrosoftApp>('microsoft'), guid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    const b = parse(z.object({ clientId: z.string().trim().regex(guid, 'It looks like 1a2b3c4d-0000-0000-0000-000000000000'), secret: z.string().trim().min(8, 'Copy the secret’s “Value”').max(200).refine((s) => !guid.test(s), 'That is the secret’s ID. Copy its “Value” instead'), tenant: z.string().trim().max(120).regex(/^[a-z0-9.-]*$/i, 'Copy the “Directory (tenant) ID”').default('') }), req.body);
+    if (b.secret === HIDDEN) b.secret = old?.secret ?? '';
+    saveSecret(ctx, 'microsoft', b);
+    return { ok: true };
+  });
   api.put('/admin/integrations/ai', async (req: any) => {
     const ctx = setup(req), old = getSecret<AiConfig>('ai'), b: any = parse(z.object({ provider: z.enum(['claude', 'ollama']), apiKey: z.string().trim().max(300).optional(), model: z.string().trim().max(120).optional(), url: z.string().trim().max(300).optional(), includePersonal: z.boolean().default(false) }), req.body);
     if (b.apiKey === HIDDEN) b.apiKey = old?.apiKey;
@@ -332,7 +341,7 @@ export default async function admin(api: FastifyInstance): Promise<void> {
     saveSecret(ctx, 'ai', b);
     return { ok: true };
   });
-  api.delete('/admin/integrations/:key', async (req: any) => { const ctx = setup(req); if (!['smtp', 'chat', 'twilio', 'ai'].includes(req.params.key)) throw notFound(); saveSecret(ctx, req.params.key, null); return { ok: true }; });
+  api.delete('/admin/integrations/:key', async (req: any) => { const ctx = setup(req); if (!['smtp', 'chat', 'twilio', 'ai', 'microsoft'].includes(req.params.key)) throw notFound(); saveSecret(ctx, req.params.key, null); return { ok: true }; });
 
   /* ---------- writing assistant ---------- */
   const ai = (ctx: Ctx) => { if (!aiReady()) throw bad('The assistant is not connected. An administrator can do that under Settings → Connections.'); if (limited(`ai:${ctx.user.id}`, 60, 3600)) throw new AppError(429, 'You have used the assistant a lot this hour. Try again later.'); };

@@ -32,6 +32,7 @@ const DuplicatesPage = lazy(() => import('../pages/Duplicates.tsx'));
 const WebTab = lazy(() => import('../pages/WebTab.tsx'));
 const HelpPage = lazy(() => import('../pages/Help.tsx'));
 const SettingsPage = lazy(() => import('../settings/Settings.tsx'));
+const MicrosoftReturn = lazy(() => import('../settings/You.tsx').then((m) => ({ default: m.MicrosoftReturn })));
 
 const slim = saved('slim', false), folded = saved<string[]>('folded', []);
 export const TOOLS = [['/home', 'Home', Home], ['/calendar', 'Calendar', Calendar], ['/mail', 'Email', Mail]] as const;
@@ -78,6 +79,7 @@ export default function Shell() {
               <Route path="/tab/:id">{(p) => <WebTab id={Number(p.id)} />}</Route>
               <Route path="/help"><HelpPage /></Route>
               <Route path="/settings/*?"><SettingsPage /></Route>
+              <Route path="/oauth/microsoft"><MicrosoftReturn /></Route>
               <Route><div className="page"><Empty title="There is nothing at this address" action={<Link className="btn primary" href="/">Go home</Link>}>The link may be old, or the page has moved.</Empty></div></Route>
             </Switch>
           </Suspense></Guard>

@@ -1,5 +1,6 @@
 import { KeyRound, Laptop, Mail, Smartphone } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'wouter';
 import { api } from '../lib/api.ts';
 import { reboot, refresh, useApp, useGet } from '../lib/app.tsx';
 import { setTheme, theme, type Theme } from '../lib/theme.ts';
@@ -64,39 +65,54 @@ export function Notifications() {
 /* ---------- mailboxes ---------- */
 const HOSTS: Record<string, { label: string; smtp: [string, number, boolean]; imap: [string, number, boolean]; help: string }> = {
   gmail: { label: 'Gmail or Google Workspace', smtp: ['smtp.gmail.com', 465, true], imap: ['imap.gmail.com', 993, true], help: 'Google needs an “app password” here, not your normal one. In your Google account: Security, 2-Step Verification, App passwords.' },
-  outlook: { label: 'Outlook or Microsoft 365', smtp: ['smtp.office365.com', 587, false], imap: ['outlook.office365.com', 993, true], help: 'Microsoft only allows this when “Authenticated SMTP” and IMAP are switched on for your mailbox, with an app password. Many companies have it off. Ask whoever manages your Microsoft 365.' },
+  outlook: { label: 'Outlook or Microsoft 365', smtp: ['smtp.office365.com', 587, false], imap: ['outlook.office365.com', 993, true], help: 'You sign in at Microsoft on the next page. The CRM never sees your password.' },
   yahoo: { label: 'Yahoo', smtp: ['smtp.mail.yahoo.com', 465, true], imap: ['imap.mail.yahoo.com', 993, true], help: 'Yahoo needs an app password: Account security, Generate app password.' },
   icloud: { label: 'iCloud', smtp: ['smtp.mail.me.com', 587, false], imap: ['imap.mail.me.com', 993, true], help: 'Apple needs an app-specific password from your Apple account page.' },
   zoho: { label: 'Zoho Mail', smtp: ['smtp.zoho.com', 465, true], imap: ['imap.zoho.com', 993, true], help: 'Switch on IMAP in Zoho Mail settings first. With two-step sign-in you need an app password.' },
   fastmail: { label: 'Fastmail', smtp: ['smtp.fastmail.com', 465, true], imap: ['imap.fastmail.com', 993, true], help: 'Make an app password in Settings, Privacy and security.' },
   other: { label: 'Another provider', smtp: ['', 465, true], imap: ['', 993, true], help: 'Your provider’s help pages list the names of the mail servers.' },
 };
+/** Leaves for Microsoft's sign-in page. It sends people back to MicrosoftReturn. */
+const microsoft = async (b: any) => { try { location.assign((await api.post('/mailboxes/microsoft/start', b)).url); } catch (e) { fail(e); } };
+export function MicrosoftReturn() {
+  const [, go] = useLocation(), [error, setError] = useState(''), once = useRef(false);
+  useEffect(() => {
+    if (once.current) return; once.current = true;
+    const q = new URLSearchParams(location.search), state = q.get('state'), code = q.get('code');
+    history.replaceState(null, '', location.pathname); // the code is used up; no need to keep it in the address
+    if (!state || !code) { setError(q.get('error') === 'access_denied' && !/AADSTS/.test(q.get('error_description') ?? '') ? 'You cancelled the sign-in.' : q.get('error_description')?.split(/\r?\n/)[0] || 'Microsoft did not send an answer.'); return; }
+    api.post('/mailboxes/microsoft/finish', { state, code }).then((r: any) => { toast(`${r.email} is connected`); refresh('/mailboxes', '/senders'); reboot(); go('/settings/mailboxes', { replace: true }); }, (e: any) => setError(e.message));
+  }, []);
+  return <Page title="Connecting your mailbox"><div className="card">{error ? <Empty icon={<Mail size={26} />} title="That did not work" action={<Button kind="primary" onClick={() => go('/settings/mailboxes', { replace: true })}>Back to email accounts</Button>}>{error}</Empty> : <Loading rows={2} />}</div></Page>;
+}
 export function Mailboxes() {
   const app = useApp(), [edit, setEdit] = useState<any>(null);
   return <><Things path="/mailboxes" title="Email accounts" help="Send from your own address and see replies next to the right person." empty="No mailbox connected yet" icon={<Mail size={26} />} addLabel="Connect a mailbox" onAdd={() => setEdit({})} onEdit={setEdit} after={() => { reboot(); refresh('/senders'); }}
     patchActive={(b: any, active) => api.put(`/mailboxes/${b.id}`, { name: b.name, email: b.email, shared: b.shared, inbound: b.inbound, smtp: b.smtp && { ...b.smtp, hasPass: undefined }, imap: b.imap && { ...b.imap, hasPass: undefined }, active })}
-    line={(b: any) => <>{b.email} · {[b.smtp && 'sends', b.imap && 'receives'].filter(Boolean).join(' and ')}{b.lastSync && `, checked ${app.fmt.ago(b.lastSync)}`}{b.error && <span className="bad"> · {b.error}</span>}</>} tag={(b: any) => b.shared && <Tag>Shared</Tag>} more={(b: any) => [!!b.imap && { label: 'Check for email now', onClick: async () => { const r = await api.post(`/mailboxes/${b.id}/sync`); toast(r?.stored ? plural(r.stored, 'new email') : 'No new email'); refresh('/mailboxes', '/emails'); } }]} deleteBody={() => 'Emails that are already here stay.'} />
+    line={(b: any) => <>{b.email} · {[b.smtp && 'sends', b.imap && 'receives'].filter(Boolean).join(' and ')}{b.lastSync && `, checked ${app.fmt.ago(b.lastSync)}`}{b.error && <span className="bad"> · {b.error}</span>}</>} tag={(b: any) => b.shared && <Tag>Shared</Tag>} more={(b: any) => [b.microsoft && { label: 'Sign in again', onClick: () => microsoft({ id: b.id, name: b.name, email: b.email, shared: b.shared, inbound: b.inbound, send: !!b.smtp, receive: !!b.imap }) }, !!b.imap && { label: 'Check for email now', onClick: async () => { const r = await api.post(`/mailboxes/${b.id}/sync`); toast(r?.stored ? plural(r.stored, 'new email') : 'No new email'); refresh('/mailboxes', '/emails'); } }]} deleteBody={() => 'Emails that are already here stay.'} />
     {edit && <MailboxForm first={edit} onClose={() => setEdit(null)} />}</>;
 }
 function MailboxForm({ first, onClose }: { first: any; onClose: () => void }) {
   const app = useApp(), fresh = !first.id, [kind, setKind] = useState<string>(fresh ? '' : 'other'), [busy, setBusy] = useState(false), [more, setMore] = useState(!fresh);
   const [v, setV] = useState<any>(fresh ? { name: app.user.name, email: app.user.email, user: '', pass: '', shared: false, inbound: 'match', send: true, receive: true, smtp: null, imap: null } : { ...first, user: first.smtp?.user ?? first.imap?.user ?? '', pass: '', send: !!first.smtp, receive: !!first.imap, smtp: first.smtp ?? { host: '', port: 465, secure: true }, imap: first.imap ?? { host: '', port: 993, secure: true } });
   const set = (x: any) => setV((o: any) => ({ ...o, ...x })), pick = (k: string) => { const h = HOSTS[k]; setKind(k); setMore(k === 'other'); set({ smtp: { host: h.smtp[0], port: h.smtp[1], secure: h.smtp[2] }, imap: { host: h.imap[0], port: h.imap[1], secure: h.imap[2] } }); };
+  const ms = kind === 'outlook' || !!first.microsoft, blocked = ms && fresh && !app.can.microsoft;
   const save = async () => {
     setBusy(true);
+    if (ms && fresh) { await microsoft({ name: v.name, email: v.email, shared: v.shared, inbound: v.inbound, send: v.send, receive: v.receive }); setBusy(false); return; }
     const user = v.user || v.email, server = (s: any) => ({ host: s.host.trim(), port: Number(s.port), secure: s.secure, user, pass: v.pass });
     try { const b = { name: v.name, email: v.email, shared: v.shared, inbound: v.inbound, active: first.active ?? true, smtp: v.send ? { ...server(v.smtp), fromName: v.name, fromEmail: v.email, perMinute: v.smtp.perMinute ?? 60 } : null, imap: v.receive ? server(v.imap) : null }; if (first.id) await api.put(`/mailboxes/${first.id}`, b); else await api.post('/mailboxes', b); toast('Mailbox connected'); refresh('/mailboxes', '/senders'); await reboot(); onClose(); } catch (e) { fail(e); setBusy(false); }
   };
   const server = (k: 'smtp' | 'imap', label: string) => <div className="fields three"><Field label={label}><Input value={v[k].host} onChange={(host) => set({ [k]: { ...v[k], host } })} placeholder={k === 'smtp' ? 'smtp.example.com' : 'imap.example.com'} /></Field><Field label="Port"><Input type="number" value={v[k].port} onChange={(port) => set({ [k]: { ...v[k], port, secure: ['465', '993'].includes(port) ? true : ['587', '25', '143'].includes(port) ? false : v[k].secure } })} /></Field><Field label="Encryption"><Select value={v[k].secure ? 's' : ''} onChange={(s) => set({ [k]: { ...v[k], secure: s === 's' } })} options={[{ value: 's', label: 'TLS from the start' }, { value: '', label: 'STARTTLS' }]} /></Field></div>;
   if (!kind) return <Dialog title="Who is your email with?" onClose={onClose}><div className="tiles" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>{Object.entries(HOSTS).map(([k, h]) => <button key={k} className="tile" onClick={() => pick(k)}><Mail size={18} /><span className="med">{h.label}</span></button>)}</div></Dialog>;
   return (
-    <Dialog title={fresh ? HOSTS[kind].label : first.name} onClose={onClose} busy={busy} onSubmit={save} foot={<><span className="grow muted small">{busy && 'Trying to connect…'}</span><Button onClick={onClose}>Cancel</Button><Button kind="primary" type="submit" busy={busy} disabled={!v.email || (fresh && !v.pass && kind !== 'other') || (!v.send && !v.receive)}>{fresh ? 'Connect' : 'Save'}</Button></>}>
-      <div className="col g16">{fresh && <div className="note-box info">{HOSTS[kind].help}</div>}
-        <div className="fields"><Field label="Your name" hint="Shown to people you write to."><Input value={v.name} onChange={(name) => set({ name })} /></Field><Field label="Email address"><Input type="email" value={v.email} onChange={(email) => set({ email })} /></Field><Field label="Password" hint={!fresh ? 'Leave empty to keep it.' : undefined} full><Password value={v.pass} onChange={(pass) => set({ pass })} name="mailbox-password" /></Field></div>
+    <Dialog title={fresh ? HOSTS[kind].label : first.name} onClose={onClose} busy={busy} onSubmit={save} foot={<><span className="grow muted small">{busy && 'Trying to connect…'}</span><Button onClick={onClose}>Cancel</Button><Button kind="primary" type="submit" busy={busy} disabled={!v.email || blocked || (fresh && !v.pass && kind !== 'other' && !ms) || (!v.send && !v.receive)}>{fresh ? ms ? 'Sign in with Microsoft' : 'Connect' : 'Save'}</Button></>}>
+      <div className="col g16">{fresh && (blocked ? <div className="note-box warn"><div>Microsoft no longer lets other programs in with a password. Instead you sign in at Microsoft, and that has to be set up once for the company. {app.admin('setup') ? <Link href="/settings/integrations" className="link">Set it up in Connections</Link> : 'Ask an administrator to do this in Settings, Connections.'}</div></div> : <div className="note-box info">{HOSTS[kind].help}</div>)}
+        <div className="fields"><Field label="Your name" hint="Shown to people you write to."><Input value={v.name} onChange={(name) => set({ name })} /></Field><Field label="Email address"><Input type="email" value={v.email} disabled={ms && !fresh} onChange={(email) => set({ email })} /></Field>{!ms && <Field label="Password" hint={!fresh ? 'Leave empty to keep it.' : undefined} full><Password value={v.pass} onChange={(pass) => set({ pass })} name="mailbox-password" /></Field>}</div>
         <div className="row g16"><Check checked={v.send} onChange={(send) => set({ send })}>Send</Check><Check checked={v.receive} onChange={(receive) => set({ receive })}>Receive</Check></div>
-        {more ? <><Field label="User name" hint="Usually the email address."><Input value={v.user} placeholder={v.email} onChange={(user) => set({ user })} /></Field>{v.send && server('smtp', 'Sending server (SMTP)')}{v.receive && server('imap', 'Receiving server (IMAP)')}</> : <button className="link small" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => setMore(true)}>Server details</button>}
+        {ms ? null : more ? <><Field label="User name" hint="Usually the email address."><Input value={v.user} placeholder={v.email} onChange={(user) => set({ user })} /></Field>{v.send && server('smtp', 'Sending server (SMTP)')}{v.receive && server('imap', 'Receiving server (IMAP)')}</> : <button className="link small" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => setMore(true)}>Server details</button>}
         {app.admin('setup') && <><hr /><Check checked={v.shared} onChange={(shared) => set({ shared })}>The whole team may send from it<span className="muted" style={{ display: 'block' }}>For addresses such as info@ or support@.</span></Check>{v.shared && v.receive && <Field label="When an unknown person writes" hint={v.inbound !== 'match' && 'Emails from a website form with lines such as “Name: Jane Doe” and “Phone: 555 0100” fill in those fields by themselves.'}><Select value={v.inbound} onChange={(inbound) => set({ inbound })} options={[{ value: 'match', label: 'Only file email from people we know' }, { value: 'lead', label: 'Make a new lead' }, { value: 'case', label: 'Make a new support case' }]} /></Field>}</>}
-        <p className="faint small">The password is stored encrypted on this server and only used to reach your mail provider.</p></div>
+        {!blocked && <p className="faint small">{ms ? 'Microsoft gives the CRM a key for this mailbox only. It is stored encrypted on this server, and you can take it back at any time in your Microsoft account.' : 'The password is stored encrypted on this server and only used to reach your mail provider.'}</p>}</div>
     </Dialog>
   );
 }

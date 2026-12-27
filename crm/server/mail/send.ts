@@ -11,33 +11,40 @@ import { setNotifyMailer } from '../core/notify.ts';
 import { baseUrl, getSecret, getSetting, org } from '../core/settings.ts';
 import { decrypt, hmac, token } from '../security/crypto.ts';
 import { enqueue, onJob, Permanent } from '../automation/jobs.ts';
+import { accessToken, dropToken } from './microsoft.ts';
 
-export interface Smtp { host: string; port: number; secure: boolean; user: string; pass: string; fromName?: string; fromEmail: string; perMinute?: number }
+export interface Smtp { host: string; port: number; secure: boolean; user: string; pass: string; fromName?: string; fromEmail: string; perMinute?: number; /** Account whose Microsoft sign-in replaces the password. */ oauth?: number }
 
-/** The mailbox a message leaves from: chosen account → sender's own → shared/company one. */
-export function senderFor(userId: number | null, accountId?: number | null): { smtp: Smtp; accountId: number | null } | null {
-  const pick = (r: any) => { const s = json<Smtp | null>(r?.smtp ? decrypt(r.smtp) : null, null); return s?.host ? { smtp: { ...s, fromEmail: s.fromEmail || r.email, fromName: s.fromName || r.name }, accountId: r.id as number } : null; };
+interface Sender { smtp: Smtp; accountId: number | null }
+const pick = (r: any): Sender | null => { const s = json<Smtp | null>(r?.smtp ? decrypt(r.smtp) : null, null); return s?.host ? { smtp: { ...s, fromEmail: s.fromEmail || r.email, fromName: s.fromName || r.name, oauth: r.oauth ? r.id : undefined }, accountId: r.id as number } : null; };
+/** For alerts, invitations and password resets: the company's mail server, or else the first mailbox the team shares. */
+export function companySender(): Sender | null {
+  const s = getSecret<Smtp>('smtp');
+  return s?.host ? { smtp: s, accountId: null } : pick(db.get('SELECT * FROM email_accounts WHERE shared = 1 AND active = 1 AND smtp IS NOT NULL ORDER BY id LIMIT 1'));
+}
+/** The mailbox a message leaves from: chosen account → sender's own → the company's. */
+export function senderFor(userId: number | null, accountId?: number | null): Sender | null {
   if (accountId) return pick(db.get('SELECT * FROM email_accounts WHERE id = ? AND active = 1 AND (shared = 1 OR user_id = ?)', [accountId, userId]));
   const own = userId ? pick(db.get('SELECT * FROM email_accounts WHERE user_id = ? AND active = 1 AND smtp IS NOT NULL ORDER BY id LIMIT 1', [userId])) : null;
-  if (own) return own;
-  const s = getSecret<Smtp>('smtp');
-  return s?.host ? { smtp: s, accountId: null } : null;
+  return own ?? companySender();
 }
 export const canSend = (userId: number | null) => !!senderFor(userId);
 
 const pool = new Map<string, Transporter>();
-export function transport(s: Smtp): Transporter {
-  const k = JSON.stringify([s.host, s.port, s.secure, s.user, s.pass]);
+/** Signs in with a password or a Microsoft token. A token only ever travels encrypted. */
+const connection = (s: Smtp, access?: string) => ({ host: s.host, port: s.port, secure: s.secure, requireTLS: !!access && s.port === 587, auth: access ? { type: 'OAuth2', user: s.user, accessToken: access } : s.user ? { user: s.user, pass: s.pass } : undefined });
+export async function transport(s: Smtp): Promise<Transporter> {
+  const access = s.oauth ? await accessToken(s.oauth) : undefined, k = JSON.stringify([s.host, s.port, s.secure, s.user, access ?? s.pass]);
   let t = pool.get(k);
   if (!t) {
     if (pool.size > 20) { for (const x of pool.values()) x.close(); pool.clear(); }
-    t = nodemailer.createTransport({ host: s.host, port: s.port, secure: s.secure, auth: s.user ? { user: s.user, pass: s.pass } : undefined, pool: true, maxConnections: 3, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 } as any);
+    t = nodemailer.createTransport({ ...connection(s, access), pool: true, maxConnections: 3, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 } as any);
     pool.set(k, t);
   }
   return t;
 }
-export async function testSmtp(s: Smtp): Promise<void> {
-  const t = nodemailer.createTransport({ host: s.host, port: s.port, secure: s.secure, auth: s.user ? { user: s.user, pass: s.pass } : undefined, connectionTimeout: 10000, greetingTimeout: 10000 } as any);
+export async function testSmtp(s: Smtp, access?: string): Promise<void> {
+  const t = nodemailer.createTransport({ ...connection(s, access), connectionTimeout: 10000, greetingTimeout: 10000 } as any);
   try { await t.verify(); } finally { t.close(); }
 }
 export const closeMail = () => { for (const t of pool.values()) t.close(); pool.clear(); };
@@ -141,17 +148,18 @@ async function deliver(id: number, automated: boolean): Promise<void> {
   const e = db.get('SELECT * FROM emails WHERE id = ?', [id]);
   if (!e || e.status === 'sent' || e.status === 'cancelled') return;
   const s = senderFor(e.user_id, e.account_id) ?? senderFor(e.user_id);
-  if (!s) { db.run("UPDATE emails SET status = 'failed', error = ? WHERE id = ?", ['Outgoing email is not set up. Add it in Settings → Email.', id]); throw new Permanent('Outgoing email is not set up'); }
+  if (!s) { db.run("UPDATE emails SET status = 'failed', error = ? WHERE id = ?", ['Outgoing email is not set up. Add it in Settings → Connections.', id]); throw new Permanent('Outgoing email is not set up'); }
   const { html, headers } = decorate({ ...e, from_addr: s.smtp.fromEmail }, automated);
   const attachments = json<number[]>(e.file_ids, []).map((f) => getFile(f)).filter((f) => !!f).map((f) => ({ filename: f!.name as string, path: filePath(f!.sha), contentType: f!.mime as string }));
   try {
-    await transport(s.smtp).sendMail({
+    await (await transport(s.smtp)).sendMail({
       from: { name: s.smtp.fromName || usersById().get(e.user_id)?.name || org().company, address: s.smtp.fromEmail }, to: e.to_addrs, cc: e.cc || undefined, bcc: e.bcc || undefined, subject: e.subject, html, text: e.body_text,
       messageId: e.message_id, inReplyTo: e.in_reply_to || undefined, references: e.in_reply_to || undefined, headers, attachments,
     });
     db.run("UPDATE emails SET status = 'sent', error = NULL, at = ?, from_addr = ? WHERE id = ?", [now(), s.smtp.fromEmail, id]);
   } catch (err: any) {
-    const permanent = err.responseCode >= 500 || err.code === 'EAUTH' || (err.code === 'EENVELOPE' && !(err.responseCode >= 400)); // 4xx means “try again later”
+    const again = err.code === 'EAUTH' && !err.microsoft && !!s.smtp.oauth && dropToken(s.smtp.oauth);
+    const permanent = !again && (err.responseCode >= 500 || err.code === 'EAUTH' || (err.code === 'EENVELOPE' && !(err.responseCode >= 400))); // 4xx means “try again later”
     db.run('UPDATE emails SET status = ?, error = ? WHERE id = ?', [permanent ? 'failed' : 'queued', String(err.message).slice(0, 500), id]);
     throw permanent ? new Permanent(err.message) : err;
   } finally {
@@ -167,13 +175,13 @@ export function registerMail(): void {
     }
   });
   onJob('email.system', async (p) => {
-    const s = getSecret<Smtp>('smtp') ?? senderFor(null)?.smtp;
-    if (!s?.host) throw new Permanent('Outgoing email is not set up');
-    await transport(s).sendMail({ from: { name: s.fromName || org().company, address: s.fromEmail }, to: p.to, subject: p.subject, html: p.html, text: toText(p.html), attachments: p.attachments, icalEvent: p.ics ? { method: 'REQUEST', content: p.ics } : undefined });
+    const s = companySender()?.smtp;
+    if (!s) throw new Permanent('Outgoing email is not set up');
+    await (await transport(s)).sendMail({ from: { name: s.fromName || org().company, address: s.fromEmail }, to: p.to, subject: p.subject, html: p.html, text: toText(p.html), attachments: p.attachments, icalEvent: p.ics ? { method: 'REQUEST', content: p.ics } : undefined });
   });
   setNotifyMailer((userId, title, body, module, recordId) => {
     const u = usersById().get(userId);
-    if (!u) return;
+    if (!u || !systemMailReady()) return;
     const url = module && recordId ? `${baseUrl()}/${module}/${recordId}` : baseUrl();
     systemEmail(u.email, title, `<p>${escapeHtml(title)}</p>${body ? `<p style="color:#555">${escapeHtml(body).replace(/\n/g, '<br>')}</p>` : ''}<p><a href="${url}">Open in ${escapeHtml(org().company)} CRM</a></p>`);
   });
@@ -183,4 +191,4 @@ export function registerMail(): void {
 export function systemEmail(to: string | string[], subject: string, html: string, x: { attachments?: any[]; ics?: string } = {}): void {
   enqueue('email.system', { to, subject: subject.replace(/[\r\n]+/g, ' ').slice(0, 300), html, ...x }, { maxAttempts: 4 });
 }
-export const systemMailReady = () => !!getSecret<Smtp>('smtp')?.host;
+export const systemMailReady = () => !!companySender();

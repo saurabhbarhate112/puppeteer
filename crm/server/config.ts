@@ -20,6 +20,8 @@ export const config = {
   /** Lets webhooks/chat/mail reach private network addresses. Off by default (SSRF protection). */
   allowPrivateHosts: process.env.CRM_ALLOW_PRIVATE_HOSTS === '1',
   maxUpload: Number(process.env.CRM_MAX_UPLOAD_MB || 50) * 1024 * 1024,
+  /** Microsoft's own servers. Not a setting; tests point these at stand-ins. */
+  microsoft: { login: 'https://login.microsoftonline.com', smtp: ['smtp.office365.com', 587] as [string, number], imap: ['outlook.office365.com', 993] as [string, number] },
   quiet: process.env.CRM_QUIET === '1',
 };
 

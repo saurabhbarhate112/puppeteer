@@ -88,7 +88,7 @@ export function registerIntegrations(): void {
   });
   onJob('chat.post', async (p) => {
     const c = getSecret<ChatConfig>('chat');
-    if (!c?.url) throw new Permanent('Team chat is not connected. Add it in Settings → Integrations.');
+    if (!c?.url) throw new Permanent('Team chat is not connected. Add it in Settings → Connections.');
     await postChat(c, p.text, p.id ? { url: `${baseUrl()}/${p.module}/${p.id}`, label: 'Open in CRM' } : undefined);
   });
   onJob('sms.send', async (p, job) => {
@@ -96,7 +96,7 @@ export function registerIntegrations(): void {
     const row = db.get('SELECT id FROM messages WHERE external_id = ?', [`job:${job.id}`]) ?? { id: db.insert('messages', { channel: p.channel, direction: 'out', module: p.module, record_id: p.recordId, user_id: p.userId, number: p.number, body: p.body, status: 'queued', external_id: `job:${job.id}`, at: now() }) };
     const from = p.channel === 'whatsapp' ? c?.whatsappFrom : c?.from;
     try {
-      if (!c?.sid || !from) throw new Permanent(`${p.channel === 'whatsapp' ? 'WhatsApp' : 'Text messaging'} is not connected. Add Twilio in Settings → Integrations.`);
+      if (!c?.sid || !from) throw new Permanent(`${p.channel === 'whatsapp' ? 'WhatsApp' : 'Text messaging'} is not connected. Add Twilio in Settings → Connections.`);
       const pre = p.channel === 'whatsapp' ? 'whatsapp:' : '';
       const r = await twilio(c, 'Messages', { To: pre + phoneE164(p.number), From: pre + from.replace('whatsapp:', ''), Body: p.body });
       db.run("UPDATE messages SET status = 'sent', error = NULL, external_id = ? WHERE id = ?", [r.sid, row.id]);

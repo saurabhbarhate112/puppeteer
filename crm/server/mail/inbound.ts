@@ -8,14 +8,15 @@ import { notify } from '../core/notify.ts';
 import { createRecord, load } from '../core/records.ts';
 import { decrypt } from '../security/crypto.ts';
 import { fieldsFromText } from './fields.ts';
+import { accessToken, dropToken } from './microsoft.ts';
 import { linkEmail, toText } from './send.ts';
 import { signal, unsubscribe } from './track.ts';
 import { escapeHtml } from '../core/merge.ts';
 
-export interface Imap { host: string; port: number; secure: boolean; user: string; pass: string }
+export interface Imap { host: string; port: number; secure: boolean; user: string; pass: string; /** Microsoft token instead of the password. */ access?: string }
 type Mode = 'match' | 'lead' | 'case';
 
-const client = (i: Imap) => new ImapFlow({ host: i.host, port: i.port, secure: i.secure, auth: { user: i.user, pass: i.pass }, logger: false, socketTimeout: 60000, greetingTimeout: 15000 } as any);
+const client = (i: Imap) => new ImapFlow({ host: i.host, port: i.port, secure: i.secure, auth: i.access ? { user: i.user, accessToken: i.access } : { user: i.user, pass: i.pass }, logger: false, socketTimeout: 60000, greetingTimeout: 15000 } as any);
 export async function testImap(i: Imap): Promise<void> { const c = client(i); c.on('error', () => {}); await c.connect(); await c.logout(); }
 
 const addrs = (a?: AddressObject | AddressObject[]) => (a ? [a].flat().flatMap((x) => x.value).flatMap((v) => v.group ?? [v]).map((v) => ({ email: (v.address ?? '').toLowerCase(), name: v.name })) : []).filter((x) => x.email);
@@ -95,7 +96,7 @@ export async function syncAccount(id: number): Promise<{ stored: number }> {
     const cfg = json<Imap | null>(a?.imap ? decrypt(a.imap) : null, null);
     if (!a || !cfg?.host) return { stored: 0 };
     const state = json<Record<string, { validity: string; uid: number }>>(a.state, {});
-    c = client(cfg);
+    c = client(a.oauth ? { ...cfg, access: await accessToken(id) } : cfg);
     c.on('error', () => {});
     await c.connect();
     const boxes = await c.list();
@@ -121,7 +122,8 @@ export async function syncAccount(id: number): Promise<{ stored: number }> {
     db.run('UPDATE email_accounts SET last_sync_at = ?, last_error = NULL WHERE id = ?', [now(), id]);
     return { stored };
   } catch (e: any) {
-    const msg = e.authenticationFailed ? 'The mail server rejected the user name or password' : e.message;
+    if (e.authenticationFailed && a?.oauth) dropToken(id); // the next check starts with a new one
+    const msg = e.authenticationFailed ? a?.oauth ? 'Microsoft refused access to this mailbox. If this stays, sign in again.' : 'The mail server rejected the user name or password' : e.message;
     db.run('UPDATE email_accounts SET last_error = ?, last_sync_at = ? WHERE id = ?', [String(msg).slice(0, 300), now(), id]);
     throw new Error(msg);
   } finally {

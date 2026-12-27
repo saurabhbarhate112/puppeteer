@@ -8,13 +8,15 @@ export interface Req extends FastifyRequest { ctx: Ctx; sid?: string; keyId?: nu
 export type Reply = FastifyReply;
 
 const WORDS: Record<string, string> = { too_small: 'is too short or missing', too_big: 'is too long', invalid_type: 'is missing or not valid', invalid_format: 'is not valid', invalid_value: 'is not one of the choices', invalid_union: 'is not valid', unrecognized_keys: 'is not known' };
+/** Messages written in this code, rather than the library's own technical ones. */
+const ours = (i: { code: string; message: string }) => i.code === 'custom' || !/^(Invalid|Too (small|big)|Unrecognized)/.test(i.message);
 export function parse<S extends z.ZodType>(s: S, v: unknown): z.output<S> {
   const r = s.safeParse(v ?? {});
   if (r.success) return r.data;
   const fields: Record<string, string> = {};
-  for (const i of r.error.issues) fields[i.path.join('.') || '_'] ??= i.code === 'custom' ? i.message : `This ${WORDS[i.code] ?? 'is not valid'}`;
+  for (const i of r.error.issues) fields[i.path.join('.') || '_'] ??= ours(i) ? i.message : `This ${WORDS[i.code] ?? 'is not valid'}`;
   const i = r.error.issues[0], label = String(i.path.filter((p) => typeof p === 'string').at(-1) ?? 'The request').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
-  throw bad(i.code === 'custom' ? i.message : `${label[0].toUpperCase()}${label.slice(1)} ${WORDS[i.code] ?? 'is not valid'}`, fields);
+  throw bad(ours(i) ? i.message : `${label[0].toUpperCase()}${label.slice(1)} ${WORDS[i.code] ?? 'is not valid'}`, fields);
 }
 export function num(v: unknown): number { const n = Number(v); if (!Number.isSafeInteger(n) || n < 1) throw notFound(); return n; }
 

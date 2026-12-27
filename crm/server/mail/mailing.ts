@@ -6,10 +6,9 @@ import { ctxFor } from '../core/access.ts';
 import { notify } from '../core/notify.ts';
 import { whereFor } from '../core/query.ts';
 import { load } from '../core/records.ts';
-import { getSecret } from '../core/settings.ts';
 import { emailOf } from '../automation/actions.ts';
 import { onJob } from '../automation/jobs.ts';
-import { isUnsubscribed, queueEmail, type Smtp } from './send.ts';
+import { isUnsubscribed, queueEmail, senderFor } from './send.ts';
 
 export function registerMailings(): void {
   onJob('mailing.run', async ({ id }) => {
@@ -23,7 +22,7 @@ export function registerMailings(): void {
       const w = whereFor(ctx, m.module, { filter: json<Filter | null>(m.filter, null), ids: json<number[] | undefined>(m.record_ids, undefined) });
       rows = (await db.read(`SELECT t.id FROM ${table(m.module)} t WHERE ${w.sql} LIMIT 50000`, w.params)).map((r) => ({ id: r.id, module: m.module }));
     }
-    const perMinute = Math.max(1, getSecret<Smtp>('smtp')?.perMinute ?? 60);
+    const perMinute = Math.max(1, senderFor(m.user_id, m.account_id)?.smtp.perMinute ?? 60);
     const seen = new Set<string>();
     let queued = 0, skipped = 0;
     for (let i = 0; i < rows.length; i += 100) {

@@ -10,13 +10,14 @@ import { merge } from '../core/merge.ts';
 import { getRecord, load } from '../core/records.ts';
 import { countRecords, whereFor, type ListQuery } from '../core/query.ts';
 import { isEmail } from '../core/values.ts';
-import { getSecret } from '../core/settings.ts';
+import { baseUrl, getSecret } from '../core/settings.ts';
 import { cancelJobs, enqueue } from '../automation/jobs.ts';
 import { emailOf, phoneOf } from '../automation/actions.ts';
 import { documentPdf } from '../features/pdf.ts';
 import { SHAREABLE, shareLink } from '../features/share.ts';
 import { clickToCall } from '../features/integrations.ts';
 import { canSend, isUnsubscribed, queueEmail, senderFor, testSmtp, type Smtp } from '../mail/send.ts';
+import { finishSignIn, seal, servers, startSignIn } from '../mail/microsoft.ts';
 import { syncAccount, testImap, type Imap } from '../mail/inbound.ts';
 import { resubscribe, unsubscribe } from '../mail/track.ts';
 import { decrypt, encrypt } from '../security/crypto.ts';
@@ -69,7 +70,7 @@ export default async function mail(api: FastifyInstance): Promise<void> {
   api.post('/emails', async (req: any) => {
     const ctx: Ctx = req.ctx;
     const b = parse(z.object({ module: z.string().max(60).optional(), recordId: id.optional(), to: addresses.min(1), cc: addresses.default([]), bcc: addresses.default([]), subject: z.string().trim().max(500), body: z.string().max(500000), templateId: id.optional(), accountId: maybeId, fileIds: z.array(id).max(20).default([]), sendAt: z.string().datetime().nullish(), replyTo: id.optional(), private: z.boolean().default(false), attachPdf: z.boolean().default(false), markSent: z.boolean().default(false) }), req.body);
-    if (!canSend(ctx.user.id)) throw bad('Connect your mailbox first, in Settings → My email');
+    if (!canSend(ctx.user.id)) throw bad('Connect your mailbox first, in Settings → Email accounts');
     if (limited(`mail:${ctx.user.id}`, 300, 3600)) throw bad('You have sent a lot of email in the last hour. Use a mailing for larger groups.');
     let rec: any = null;
     if (b.module && b.recordId) { needRecord(ctx, b.module, b.recordId); rec = getRecord(ctx, b.module, b.recordId); }
@@ -196,7 +197,7 @@ export default async function mail(api: FastifyInstance): Promise<void> {
 
   /* ---------- mailboxes ---------- */
   const strip = (cfg: string | null) => { const c = json<any>(cfg ? decrypt(cfg) : null, null); return c ? { ...c, pass: '', hasPass: !!c.pass } : null; };
-  const boxView = (a: any) => ({ id: a.id, name: a.name, email: a.email, shared: !!a.shared, inbound: a.inbound, smtp: strip(a.smtp), imap: strip(a.imap), lastSync: a.last_sync_at, error: a.last_error, active: !!a.active, mine: true, userId: a.user_id });
+  const boxView = (a: any) => ({ id: a.id, name: a.name, email: a.email, shared: !!a.shared, inbound: a.inbound, smtp: strip(a.smtp), imap: strip(a.imap), microsoft: !!a.oauth, lastSync: a.last_sync_at, error: a.last_error, active: !!a.active, mine: true, userId: a.user_id });
   api.get('/mailboxes', async (req: any) => db.all(`SELECT * FROM email_accounts WHERE user_id = ?${isAdmin(req.ctx) ? ' OR shared = 1' : ''} ORDER BY id`, [req.ctx.user.id]).map(boxView));
   /** Sender choices when writing an email. */
   api.get('/senders', async (req: any) => { const s = getSecret<Smtp>('smtp'); return [...db.all('SELECT id, name, email FROM email_accounts WHERE active = 1 AND smtp IS NOT NULL AND (user_id = ? OR shared = 1) ORDER BY user_id = ? DESC, id', [req.ctx.user.id, req.ctx.user.id]), ...(s?.host ? [{ id: null, name: s.fromName, email: s.fromEmail }] : [])]; });
@@ -205,6 +206,11 @@ export default async function mail(api: FastifyInstance): Promise<void> {
     const b = parse(boxBody, raw);
     if (b.shared) requireAdmin(ctx);
     if (!b.smtp && !b.imap) throw bad('Fill in the details for sending, receiving, or both');
+    if (old?.oauth) { // the servers are Microsoft's and stay so: a token must never travel to an address typed in here
+      if (b.email !== old.email) throw bad('To use another address, connect it as a new mailbox');
+      const m = servers({ name: b.name, email: old.email, send: !!b.smtp, receive: !!b.imap });
+      return { name: b.name, shared: b.shared, inbound: b.shared ? b.inbound : 'match', smtp: m.smtp ? encrypt(JSON.stringify(m.smtp)) : null, imap: m.imap ? encrypt(JSON.stringify(m.imap)) : null, active: b.active };
+    }
     const keep = (n: any, o: string | null) => { if (!n) return null; const was = json<any>(o ? decrypt(o) : null, null); if (!n.pass && was?.pass && was.host === n.host && was.user === n.user) n.pass = was.pass; return n; };
     const smtp = keep(b.smtp, old?.smtp ?? null), imap = keep(b.imap, old?.imap ?? null);
     if (smtp) { if (!isAdmin(ctx)) await checkHost(smtp.host); try { await testSmtp(smtp); } catch (e) { throw bad(`Sending: ${mailError(e)}`); } }
@@ -220,6 +226,29 @@ export default async function mail(api: FastifyInstance): Promise<void> {
   });
   const box = (ctx: Ctx, bid: number) => { const a = db.get('SELECT * FROM email_accounts WHERE id = ?', [bid]); if (!a || (a.user_id !== ctx.user.id && !(a.shared && isAdmin(ctx)))) throw notFound(); return a; };
   api.put('/mailboxes/:id', async (req: any) => { const a = box(req.ctx, num(req.params.id)); if (limited(`box:${req.ctx.user.id}`, 30, 600)) throw bad('Too many attempts. Wait a few minutes.'); db.update('email_accounts', a.id, await saveBox(req.ctx, req.body, a)); return { ok: true }; });
+  /* Microsoft: people sign in there and come back with a code. */
+  const signIn = z.object({ id: z.number().int().optional(), name, email: emailField, shared: z.boolean().default(false), inbound: z.enum(['match', 'lead', 'case']).default('match'), send: z.boolean().default(true), receive: z.boolean().default(true) });
+  api.post('/mailboxes/microsoft/start', async (req: any) => {
+    const b = parse(signIn, req.body);
+    if (b.shared) requireAdmin(req.ctx);
+    if (!b.send && !b.receive) throw bad('Choose sending, receiving, or both');
+    if (b.id) { const o = box(req.ctx, b.id); if (!o.oauth) throw bad('This mailbox does not use Microsoft sign-in'); b.email = o.email; }
+    if (limited(`box:${req.ctx.user.id}`, 30, 600)) throw bad('Too many attempts. Wait a few minutes.');
+    return { url: startSignIn(req.ctx.user.id, String(req.headers.origin ?? baseUrl()), b) };
+  });
+  api.post('/mailboxes/microsoft/finish', async (req: any) => {
+    const b = parse(z.object({ state: z.string().min(1).max(200), code: z.string().min(1).max(5000) }), req.body), { draft: d, tokens } = await finishSignIn(req.ctx.user.id, b.state, b.code);
+    if (d.shared) requireAdmin(req.ctx);
+    const old = d.id ? box(req.ctx, d.id) : null, m = servers(d);
+    const why = (e: any) => (/5\.7\.139|SmtpClientAuthentication/i.test(`${e.message} ${e.response}`) ? 'sending through other programs is switched off for this mailbox. In the Microsoft 365 admin centre: Users, this person, Mail, Manage email apps, tick “Authenticated SMTP”.' : e.authenticationFailed || e.code === 'EAUTH' ? `Microsoft did not let this account into ${d.email}. Check the address${d.shared ? ', and that you have full access to this shared mailbox' : ', and that you signed in with the same account'}.` : mailError(e));
+    if (m.smtp) try { await testSmtp(m.smtp, tokens.access); } catch (e) { throw bad(`Sending: ${why(e)}`); }
+    if (m.imap) try { await testImap({ ...m.imap, access: tokens.access }); } catch (e) { throw bad(`Receiving: ${why(e)}`); }
+    const v = { name: d.name, email: d.email, shared: d.shared, inbound: d.shared ? d.inbound : 'match', smtp: m.smtp && encrypt(JSON.stringify(m.smtp)), imap: m.imap && encrypt(JSON.stringify(m.imap)), oauth: seal(tokens), active: true, last_error: null };
+    const bid = old ? old.id : db.insert('email_accounts', { ...v, user_id: req.ctx.user.id, created_at: now() });
+    if (old) db.update('email_accounts', bid, v);
+    audit(req.ctx, old ? 'mailbox.signin' : 'mailbox.add', { name: d.email });
+    return { id: bid, email: d.email };
+  });
   api.delete('/mailboxes/:id', async (req: any) => { const a = box(req.ctx, num(req.params.id)); db.run('DELETE FROM email_accounts WHERE id = ?', [a.id]); audit(req.ctx, 'mailbox.delete', { name: a.email }); return { ok: true }; });
   api.post('/mailboxes/:id/sync', async (req: any) => { const a = box(req.ctx, num(req.params.id)); if (!a.imap) throw bad('This mailbox is not set up for receiving'); try { return await syncAccount(a.id); } catch (e: any) { throw bad(e.message); } });
 
@@ -228,7 +257,7 @@ export default async function mail(api: FastifyInstance): Promise<void> {
     const ctx: Ctx = req.ctx, { module } = req.params, rid = num(req.params.id);
     needRecord(ctx, module, rid);
     const b = parse(z.object({ body: z.string().trim().min(1).max(1600), channel: z.enum(['sms', 'whatsapp']).default('sms'), number: text(40).optional() }), req.body);
-    if (!getSecret('twilio')) throw bad('Text messages need a Twilio account. An administrator can connect it in Settings → Integrations.');
+    if (!getSecret('twilio')) throw bad('Text messages need a Twilio account. An administrator can connect it in Settings → Connections.');
     const rec = getRecord(ctx, module, rid), number = b.number || phoneOf(module, rec);
     if (!number) throw bad('This record has no phone number');
     enqueue('sms.send', { module, recordId: rid, number, body: merge(b.body, module, rec, { userId: ctx.user.id }), channel: b.channel, userId: ctx.user.id }, { recordId: rid });

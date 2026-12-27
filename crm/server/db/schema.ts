@@ -147,6 +147,7 @@ const MIGRATIONS: string[] = [
 
   CREATE VIRTUAL TABLE search USING fts5(title, body, module UNINDEXED, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
   `,
+  'ALTER TABLE email_accounts ADD COLUMN oauth TEXT;',
 ];
 
 export function migrate(): void {
