@@ -12,6 +12,6 @@ export function mergeItems(app: App, module?: string | null): MenuItem[] {
     if (['quotes', 'sales_orders', 'invoices'].includes(m.key)) out.push({ head: 'Document' }, tag('Link to view online', 'document_link'));
     out.push({ head: 'Owner' }, tag('Owner name', 'owner.name'), tag('Owner email', 'owner.email'));
   } else out.push({ head: 'Person' }, tag('First name', 'first_name|there'), tag('Last name', 'last_name'), tag('Email', 'email'));
-  out.push({ head: 'You and your company' }, tag('Your name', 'user.name'), tag('Company', 'company.name'));
+  out.push({ head: 'You and your company' }, tag('Your name', 'user.name'), tag('Company', 'company.name'), ...(app.ownValues ?? []).map((v) => tag(v.label, `our.${v.key}`)));
   return out;
 }

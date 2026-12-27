@@ -4,17 +4,21 @@ import { db } from '../db/index.ts';
 import { getModule } from '../meta/service.ts';
 import { usersById, type Ctx } from './access.ts';
 import { fieldAt, getter } from './records.ts';
-import { org } from './settings.ts';
+import { getSetting, org } from './settings.ts';
 import { displayValue } from './values.ts';
 
 export const escapeHtml = (s: any) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 export const formatOptions = (tz = org().timezone): FormatOptions => ({ locale: org().locale, currency: org().currency, tz, dateFormat: org().dateFormat });
+
+/** Values the company defines itself in Settings → Company, used as {{our.key}}. */
+export const ownValues = (): { key: string; label: string; value: string }[] => getSetting<any>('values', null)?.list ?? [];
 
 export function resolveTag(path: string, module: string, rec: any, userId?: number): string {
   const f = formatOptions();
   const [head, tail] = path.split('.');
   // A lead's own “company” field wins over ours; {{company.name}} is always us.
   if (head === 'company' && (tail || !rec || !fieldAt(module, 'company'))) { const o = org() as any; return String({ name: o.company, address: o.address, phone: o.phone, email: o.email, website: o.website }[tail ?? 'name'] ?? ''); }
+  if (head === 'our') return ownValues().find((v) => v.key === tail)?.value ?? '';
   if (head === 'owner' || head === 'user') {
     const id = head === 'owner' ? rec?.owner_id : userId ?? rec?.owner_id;
     const u = id ? db.get('SELECT name, email, phone, title, signature FROM users WHERE id = ?', [id]) : null;

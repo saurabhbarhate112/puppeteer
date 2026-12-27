@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { backup as sqliteBackup, DatabaseSync } from 'node:sqlite';
-import { PassThrough, Transform, type Readable } from 'node:stream';
+import { PassThrough, Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
 import { config } from '../config.ts';
@@ -109,26 +109,31 @@ function header(name: string, size: number): Buffer {
   b.write([...b].reduce((n, x) => n + x, 0).toString(8).padStart(6, '0') + '\0 ', 148);
   return b;
 }
+async function* tar(entries: [string, string][]): AsyncGenerator<Buffer> {
+  for (const [name, file] of entries) {
+    const size = fs.statSync(file).size;
+    yield header(name, size);
+    for await (const c of fs.createReadStream(file)) yield c as Buffer;
+    if (size % 512) yield Buffer.alloc(512 - (size % 512));
+  }
+  yield Buffer.alloc(1024);
+}
+/** Several files as one .tar.gz stream. */
+export function pack(entries: [string, string][]): Readable {
+  const out = new PassThrough();
+  pipeline(Readable.from(tar(entries)), zlib.createGzip({ level: 1 }), out).catch((e) => out.destroy(e));
+  return out;
+}
 const MAGIC = Buffer.from('HEARTHENC1');
 const keyFrom = (pass: string, salt: Buffer) => crypto.scryptSync(pass, salt, 32, { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
 
 export async function download(id: string, passphrase?: string): Promise<Readable> {
   if (!ID.test(id) || !fs.existsSync(snap(id))) throw notFound('That backup no longer exists');
   const m: Manifest = JSON.parse(fs.readFileSync(path.join(snap(id), 'manifest.json'), 'utf8'));
-  async function* parts() {
-    const entries: [string, string][] = [['manifest.json', path.join(snap(id), 'manifest.json')], ['crm.db.gz', path.join(snap(id), 'crm.db.gz')], ...m.files.map((f): [string, string] => [`files/${f}`, path.join(pool(), f)])];
-    for (const [name, file] of entries) {
-      const size = fs.statSync(file).size;
-      yield header(name, size);
-      for await (const c of fs.createReadStream(file)) yield c as Buffer;
-      if (size % 512) yield Buffer.alloc(512 - (size % 512));
-    }
-    yield Buffer.alloc(1024);
-  }
-  const { Readable: R } = await import('node:stream');
+  const entries: [string, string][] = [['manifest.json', path.join(snap(id), 'manifest.json')], ['crm.db.gz', path.join(snap(id), 'crm.db.gz')], ...m.files.map((f): [string, string] => [`files/${f}`, path.join(pool(), f)])];
   const gz = zlib.createGzip({ level: 1 });
   const out = new PassThrough();
-  const chain: any[] = [R.from(parts()), gz];
+  const chain: any[] = [Readable.from(tar(entries)), gz];
   if (passphrase) {
     const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
     const c = crypto.createCipheriv('aes-256-gcm', keyFrom(passphrase, salt), iv);

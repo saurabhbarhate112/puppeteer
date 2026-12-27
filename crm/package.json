@@ -17,7 +17,7 @@
     "test": "npm run test:unit && npm run test:api",
     "test:unit": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"tests/unit/*.test.ts\"",
     "test:api": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec \"tests/api/*.test.ts\"",
-    "test:e2e": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec --test-concurrency=1 \"tests/e2e/*.test.ts\"",
+    "test:e2e": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec --test-concurrency=3 \"tests/e2e/*.test.ts\"",
     "test:perf": "node --disable-warning=ExperimentalWarning tests/perf/perf.ts",
     "reset-password": "node --disable-warning=ExperimentalWarning scripts/reset-password.mjs"
   },

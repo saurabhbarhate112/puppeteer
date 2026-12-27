@@ -7,6 +7,7 @@ import { saveBuffer } from '../core/files.ts';
 import { notify } from '../core/notify.ts';
 import { createRecord, load } from '../core/records.ts';
 import { decrypt } from '../security/crypto.ts';
+import { fieldsFromText } from './fields.ts';
 import { linkEmail, toText } from './send.ts';
 import { signal, unsubscribe } from './track.ts';
 import { escapeHtml } from '../core/merge.ts';
@@ -52,21 +53,26 @@ export function ingest(account: { id: number; user_id: number | null; email: str
     let links = linkEmail(emailId, others, parentLinks[0] as any);
     for (const l of parentLinks) { db.run('INSERT OR IGNORE INTO email_links (email_id, record_id, module) VALUES (?, ?, ?)', [emailId, l.id, l.module]); if (!links.some((x) => x.id === l.id)) links.push(l as any); }
 
-    if (!outgoing && !auto && account.inbound !== 'match') {
+    const target = account.inbound === 'case' ? 'cases' : 'leads', form = !outgoing && !parent && account.inbound !== 'match' ? fieldsFromText(systemCtx(account.user_id), target, text) : null;
+    if (form?.email && form.email !== from.email) links = [...links, ...linkEmail(emailId, [form.email]).filter((l) => !links.some((x) => x.id === l.id))]; // written by a website on somebody's behalf
+    if (!outgoing && (!auto || form) && account.inbound !== 'match') {
       const ctx = systemCtx(account.user_id, { source: 'email' });
-      const [first, ...rest] = (from.name || from.email.split('@')[0]).split(/\s+/);
+      const [first, ...rest] = (form ? '' : from.name || from.email.split('@')[0]).split(/\s+/), sender = form?.email ?? from.email;
       if (account.inbound === 'case' && !links.some((l) => l.module === 'cases')) {
         const contact = links.find((l) => l.module === 'contacts');
-        const c = createRecord(ctx, 'cases', { name: (mail.subject || 'Email enquiry').slice(0, 255), description: text.slice(0, 20000), origin: 'Email', email: from.email, contact_id: contact?.id ?? null, account_id: contact ? load('contacts', contact.id)?.account_id : null }, { loose: true });
+        const c = createRecord(ctx, 'cases', { name: (mail.subject || 'Email enquiry').slice(0, 255), description: text.slice(0, 20000), origin: 'Email', contact_id: contact?.id ?? null, account_id: contact ? load('contacts', contact.id)?.account_id : null, ...form, email: sender }, { loose: true });
         links.push({ module: 'cases', id: c });
-      } else if (account.inbound === 'lead' && !links.length) links.push({ module: 'leads', id: createRecord(ctx, 'leads', { first_name: rest.length ? first : null, last_name: rest.length ? rest.join(' ') : first, email: from.email, source: 'Email campaign', description: `${mail.subject ?? ''}\n\n${text.slice(0, 5000)}` }, { loose: true }) });
+      } else if (account.inbound === 'lead' && !links.length) {
+        const who = form ? { ...form, last_name: form.last_name ?? sender.split('@')[0] } : { first_name: rest.length ? first : null, last_name: rest.length ? rest.join(' ') : first, description: `${mail.subject ?? ''}\n\n${text.slice(0, 5000)}` };
+        links.push({ module: 'leads', id: createRecord(ctx, 'leads', { source: form ? 'Website' : 'Email campaign', ...who, email: sender }, { loose: true }) });
+      }
       for (const l of links) db.run('INSERT OR IGNORE INTO email_links (email_id, record_id, module) VALUES (?, ?, ?)', [emailId, l.id, l.module]);
     }
     if (!links.length) { db.run('DELETE FROM emails WHERE id = ?', [emailId]); return 'ignored'; }
 
     const fileIds = mail.attachments.filter((a) => !a.related && a.size < 20e6).slice(0, 20).map((a) => saveBuffer(a.content, a.filename ?? 'attachment', account.user_id));
     if (fileIds.length) db.run('UPDATE emails SET file_ids = ? WHERE id = ?', [JSON.stringify(fileIds), emailId]);
-    if (!outgoing && !auto) {
+    if (!outgoing && (!auto || form)) {
       if (parent?.direction === 'out') signal(parent, 'reply');
       else {
         const l = links[0];

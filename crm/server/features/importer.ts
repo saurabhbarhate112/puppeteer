@@ -86,7 +86,7 @@ function parseDate(v: any, order: string): string | null {
 }
 
 /** One spreadsheet cell → a value the record engine understands. */
-function convertCell(ctx: Ctx, fd: FieldDef, v: any, o: ImportOptions, cache: Map<string, any>): any {
+export function convertCell(ctx: Ctx, fd: FieldDef, v: any, o: ImportOptions, cache: Map<string, any>): any {
   if (v === null || v === undefined || String(v).trim() === '') return undefined;
   const s = v instanceof Date ? v.toISOString() : String(v).trim();
   switch (fd.type) {

@@ -2,6 +2,7 @@ import os from 'node:os';
 import { config } from './config.ts';
 import { start, stop } from './start.ts';
 
+process.umask(0o077); // everything the CRM writes is for its own user only
 try {
   const app = await start();
   const lan = config.host === '127.0.0.1' || config.host === 'localhost' ? [] : Object.values(os.networkInterfaces()).flat().filter((x) => x && x.family === 'IPv4' && !x.internal).map((x) => `http://${x!.address}:${config.port}`);

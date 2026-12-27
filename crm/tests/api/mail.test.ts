@@ -99,6 +99,20 @@ test('a shared support mailbox turns messages into cases, and replies join the c
   assert.equal((await a.get(`/records/cases/${c[0].id}/timeline?kind=email`)).items.length, 2);
 });
 
+test('a mailbox for enquiries makes leads, and fills fields from website emails', async () => {
+  const mb = await a.post('/mailboxes', { name: 'Sales', email: 'sales@acme.example', shared: true, inbound: 'lead', imap: { host: '127.0.0.1', port: ip, secure: false, user: 'sales', pass: 'right' } });
+  const site = (id: string, body: string) => inbox.push(`From: Website <noreply@site.example>\r\nTo: sales@acme.example\r\nSubject: New enquiry ${id}\r\nMessage-ID: <${id}@site>\r\nAuto-Submitted: auto-generated\r\nDate: ${new Date().toUTCString()}\r\n\r\n${body}`);
+  site('w1', 'Name: Femke Dijk\r\nE-mail: femke@dijk.example\r\nPhone: +31 20 555 0100\r\nCompany: Dijk BV\r\nMessage: Please call me.');
+  site('w2', 'Your monthly statistics are ready.'); // written by a machine, for nobody
+  await a.post(`/mailboxes/${mb.id}/sync`);
+  let l = await a.list('leads', [rule('email', 'is', 'femke@dijk.example')]); assert.equal(l.length, 1);
+  const r = await a.rec('leads', l[0].id); assert.deepEqual([r.name, r.company, r.phone, r.description, r.source], ['Femke Dijk', 'Dijk BV', '+31 20 555 0100', 'Please call me.', 'Website']);
+  assert.equal((await a.list('leads', [rule('email', 'contains', 'site.example')])).length, 0);
+  site('w3', 'Name: Femke Dijk\r\nE-mail: femke@dijk.example\r\nMessage: Any news?'); await a.post(`/mailboxes/${mb.id}/sync`);
+  l = await a.list('leads', [rule('email', 'is', 'femke@dijk.example')]); assert.equal(l.length, 1, 'the second enquiry joins the first');
+  assert.equal((await a.get(`/records/leads/${l[0].id}/timeline?kind=email`)).items.length, 2);
+});
+
 test('scheduled, temporarily refused and bounced messages', async () => {
   const id = await a.add('contacts', { last_name: 'Later', email: 'later@x.example' });
   const n = box.length;

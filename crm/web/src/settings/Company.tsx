@@ -31,8 +31,24 @@ export function Company() {
           <Field label="Days closed"><div className="col g8"><div className="row g6 wrap">{v.holidays.map((h: string) => <Tag key={h} onRemove={() => d.set({ holidays: v.holidays.filter((x: string) => x !== h) })}>{app.fmt.date(h)}</Tag>)}</div><div className="row"><DateInput aria-label="Day closed" value={day} onChange={setDay} style={{ width: 170 }} /><Button icon={<Plus size={15} />} disabled={!day || v.holidays.includes(day)} onClick={() => { d.set({ holidays: [...v.holidays, day].sort() }); setDay(''); }}>Add</Button></div></div></Field></div></Card>
         <Card title="Address of this CRM"><Field label="Web address" hint="How customers and colleagues reach this computer. Links in emails, web forms and booking pages use it. Leave empty to use the address in your browser." error={e.baseUrl}><Input value={v.baseUrl} onChange={(baseUrl) => d.set({ baseUrl })} placeholder={location.origin} /></Field></Card>
       </div>
+      <OwnValues />
       <SaveBar d={{ ...d, reset: () => { d.reset(); document.documentElement.dataset.accent = app.org.accent; } }} />
     </Page>
+  );
+}
+
+/** Texts and numbers used in many places: change them once, and every template follows. */
+function OwnValues() {
+  const { data, refetch } = useGet<any>('/admin/settings/values', { stale: 0 }), [edit, setEdit] = useState<{ at: number; label: string; value: string } | null>(null);
+  if (!data) return null;
+  const list: any[] = data.list, keep = (l: any[]) => attempt(async () => { await api.put('/admin/settings/values', { list: l }); await refetch(); setEdit(null); reboot(); }, 'Saved');
+  return (
+    <div className="mt16"><Card title="Your own values" actions={<Button size="s" icon={<Plus size={14} />} onClick={() => setEdit({ at: list.length, label: '', value: '' })}>Add a value</Button>}>
+      <p className="muted">For things you write in many emails and documents, such as opening hours or a price per hour. Insert them in templates; when you change one here, every template follows.</p>
+      {list.length > 0 && <div className="mt12">{list.map((x, i) => <Setting key={x.key} title={x.label} help={<><code>{`{{our.${x.key}}}`}</code> {x.value.length > 90 ? x.value.slice(0, 90) + '…' : x.value}</>}><div className="row g6"><Button size="s" aria-label={`Change ${x.label}`} onClick={() => setEdit({ at: i, label: x.label, value: x.value })}>Change</Button><Button size="s" kind="ghost" aria-label={`Remove ${x.label}`} onClick={async () => { if (await ask({ title: `Remove “${x.label}”?`, body: 'Templates that use it will show nothing in its place.', yes: 'Remove', danger: true })) keep(list.filter((_, k) => k !== i)); }}>Remove</Button></div></Setting>)}</div>}
+      {edit && <Dialog title={edit.at < list.length ? 'Change value' : 'New value'} wide="s" onClose={() => setEdit(null)} onSubmit={() => keep(edit.at < list.length ? list.map((x, k) => (k === edit.at ? { ...x, label: edit.label, value: edit.value } : x)) : [...list, { label: edit.label, value: edit.value }])} foot={<><Button onClick={() => setEdit(null)}>Cancel</Button><Button kind="primary" type="submit" disabled={!edit.label.trim()}>Save</Button></>}>
+        <div className="col g16"><Field label="Name" required><Input value={edit.label} onChange={(label) => setEdit({ ...edit, label })} maxLength={60} placeholder="Opening hours" /></Field><Field label="Value"><TextArea rows={3} value={edit.value} onChange={(value) => setEdit({ ...edit, value })} maxLength={2000} /></Field></div></Dialog>}
+    </Card></div>
   );
 }
 

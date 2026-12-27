@@ -6,6 +6,7 @@ import { invalidateMeta, layoutRulesOf, layoutsOf, metaVersion, pipelines } from
 import { CURRENCIES, STANDARD } from '../meta/standard.ts';
 import { invalidateAccess, isAdmin, teamOf, usersById, visibleModules, type Ctx } from '../core/access.ts';
 import { audit } from '../core/audit.ts';
+import { ownValues } from '../core/merge.ts';
 import { bad, forbidden, notFound } from '../core/errors.ts';
 import { NOTIFY_TYPES } from '../core/notify.ts';
 import { clearSettings, getSetting, org, security, setSetting, baseUrl, getSecret } from '../core/settings.ts';
@@ -44,6 +45,7 @@ export function bootData(ctx: Ctx, sid?: string): any {
     unread: Number(db.value('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read = 0', [ctx.user.id])),
     approvals: Number(db.value("SELECT COUNT(*) FROM approvals a WHERE status = 'pending' AND EXISTS (SELECT 1 FROM json_each(a.approvers) WHERE value = ?)", [ctx.user.id])),
     can: { email: canSend(ctx.user.id), sms: !!getSecret('twilio'), ai: aiReady(), chat: !!getSecret('chat'), portal: portalSettings().enabled },
+    ownValues: ownValues().map(({ key, label }) => ({ key, label })),
     session: sid ? sid.slice(0, 12) : null,
   };
 }

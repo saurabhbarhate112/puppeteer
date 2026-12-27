@@ -8,6 +8,7 @@ import { getField, getModule, hasModule, invalidateMeta, modules, table } from '
 import { CURRENCIES } from '../meta/standard.ts';
 import { expandPeople, invalidateAccess, isAdmin, need, needRecord, requireAdmin, systemCtx, userName, usersById, type Ctx } from '../core/access.ts';
 import { audit } from '../core/audit.ts';
+import { ownValues } from '../core/merge.ts';
 import { emit } from '../core/bus.ts';
 import { AppError, bad, forbidden, notFound } from '../core/errors.ts';
 import { getFile, saveStream, toTemp } from '../core/files.ts';
@@ -19,7 +20,7 @@ import { invalidateWorkflows } from '../automation/workflows.ts';
 import { ACCENTS, pdfSettings } from '../features/pdf.ts';
 import { aiReady, DEFAULT_MODEL, draftEmail, rewrite, summarise, testAi, toFilter, type AiConfig } from '../features/assistant.ts';
 import { createBackup, deleteBackup, download, importBackup, listBackups, restoreBackup } from '../features/backup.ts';
-import { csvCell } from '../features/exporter.ts';
+import { csvCell, exportEverything } from '../features/exporter.ts';
 import { applyTerritories, invalidateTerritories } from '../features/events.ts';
 import { postChat, webhookSecret, type ChatConfig, type TwilioConfig } from '../features/integrations.ts';
 import { systemEmail, systemMailReady, testSmtp, type Smtp } from '../mail/send.ts';
@@ -205,7 +206,7 @@ export default async function admin(api: FastifyInstance): Promise<void> {
   api.delete('/admin/sharing/rules/:id', async (req: any) => { const ctx = sec(req), sid = num(req.params.id), r = db.get('SELECT * FROM sharing_rules WHERE id = ?', [sid]); if (!r) throw notFound(); db.run('DELETE FROM sharing_rules WHERE id = ?', [sid]); invalidateAccess(); audit(ctx, 'sharing.delete', { module: r.module, name: r.name }); return { ok: true }; });
 
   /* ---------- territories ---------- */
-  api.get('/admin/territories', async () => db.all("SELECT t.*, (SELECT COUNT(*) FROM m_accounts a WHERE a.territory_id = t.id AND a.deleted_at IS NULL) AS accounts, (SELECT COUNT(*) FROM m_deals d WHERE d.territory_id = t.id AND d.deleted_at IS NULL) AS deals FROM territories t ORDER BY t.position, t.id").map((t) => ({ id: t.id, name: t.name, parentId: t.parent_id, managerId: t.manager_id, members: json(t.members, []), rules: json(t.rules, {}), accounts: t.accounts, deals: t.deals })));
+  api.get('/admin/territories', async (req: any) => { sec(req); return db.all("SELECT t.*, (SELECT COUNT(*) FROM m_accounts a WHERE a.territory_id = t.id AND a.deleted_at IS NULL) AS accounts, (SELECT COUNT(*) FROM m_deals d WHERE d.territory_id = t.id AND d.deleted_at IS NULL) AS deals FROM territories t ORDER BY t.position, t.id").map((t) => ({ id: t.id, name: t.name, parentId: t.parent_id, managerId: t.manager_id, members: json(t.members, []), rules: json(t.rules, {}), accounts: t.accounts, deals: t.deals })); });
   const tbody = z.object({ name, parentId: maybeId, managerId: maybeId, members: z.array(id).max(500).default([]), rules: z.record(z.string(), filter).default({}) });
   const terrRow = (raw: any, self = 0) => {
     const b = parse(tbody, raw);
@@ -240,7 +241,18 @@ export default async function admin(api: FastifyInstance): Promise<void> {
     mail: { who: 'setup', schema: z.object({ syncMinutes: z.number().int().min(1).max(1440), tracking: z.boolean() }).partial(), read: () => ({ syncMinutes: 5, tracking: true, ...getSetting('mail', {}) }) },
     pdf: { who: 'setup', schema: z.object({ titles: z.record(z.string(), text(60)), showCode: z.boolean(), showDiscount: z.boolean(), showTax: z.boolean(), showSignature: z.boolean(), footer: text(500) }).partial(), read: pdfSettings },
     portal: { who: 'setup', schema: z.object({ enabled: z.boolean(), welcome: text(1000), cases: z.boolean(), quotes: z.boolean(), invoices: z.boolean(), solutions: z.boolean(), companyWide: z.boolean() }).partial(), read: portalSettings },
-    payments: { who: 'setup', schema: z.object({ url: z.union([z.literal(''), z.string().trim().max(1000).regex(/^https:\/\/[^\s]+$/i, 'The link must start with https://')]) }), read: () => ({ url: '', ...getSetting('payments', {}) }) },
+    values: { who: 'setup', schema: z.object({ list: z.array(z.object({ key: z.string().max(60).default(''), label: name, value: text(2000) })).max(100) }), read: () => ({ list: ownValues() }), check: (_c, v) => {
+      const used = new Set<string>(v.list.map((x: any) => x.key).filter(Boolean)), labels = new Set<string>();
+      for (const x of v.list) {
+        if (labels.has(x.label.toLowerCase())) throw bad(`“${x.label}” is there twice`);
+        labels.add(x.label.toLowerCase());
+        if (/^[a-z0-9_]+$/.test(x.key)) continue; // the name in templates stays when the label changes
+        const k = x.label.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'value';
+        x.key = k; for (let n = 2; used.has(x.key); n++) x.key = `${k}_${n}`;
+        used.add(x.key);
+      }
+    } },
+    payments: { who: 'setup', schema: z.object({ url: z.union([z.literal(''), z.string().trim().max(1000).regex(/^https:\/\/[^\s]+$/i, 'The link must start with https://').refine((u) => !/[{}]/.test(u.replace(/\{?\{(number|amount|currency)\}\}?/g, '')), 'Only {number}, {amount} and {currency} can be filled in')]) }), read: () => ({ url: '', ...getSetting('payments', {}) }) },
   };
   const section = (k: string) => { const s = SETTINGS[k]; if (!s) throw notFound(); return s; };
   api.get('/admin/settings/:key', async (req: any) => { const s = section(req.params.key); requireAdmin(req.ctx, s.who); return s.read(); });
@@ -412,6 +424,14 @@ export default async function admin(api: FastifyInstance): Promise<void> {
     const s = await download(req.params.id, b.passphrase || undefined);
     audit(ctx, 'backup.download', { name: req.params.id });
     return reply.type('application/octet-stream').header('content-disposition', `attachment; filename="hearth-${req.params.id}.${b.passphrase ? 'hbk' : 'tar.gz'}"`).send(s);
+  });
+  /** Every module as a spreadsheet, to take your data elsewhere. */
+  api.post('/admin/export-all', async (req: any, reply) => {
+    const ctx = setup(req), b = parse(z.object({ password: z.string() }), req.body);
+    await confirmPassword(ctx, b.password);
+    const s = await exportEverything(ctx);
+    audit(ctx, 'data.export', { name: 'Everything' });
+    return reply.type('application/gzip').header('content-disposition', `attachment; filename="hearth-export-${now().slice(0, 10)}.tar.gz"`).send(s);
   });
   api.post('/admin/backups/upload', async (req: any) => {
     const ctx = setup(req), f = await req.file({ limits: { fileSize: 20 * 1024 ** 3 } });

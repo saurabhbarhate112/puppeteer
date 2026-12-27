@@ -11,7 +11,7 @@ export interface Boot {
   step: 'password' | '2fa' | null;
   org: { company: string; currency: string; locale: string; dateFormat: 'dmy' | 'mdy' | 'ymd'; weekStart: number; fiscalStart: number; timezone: string; accent: string; logo: boolean; baseUrl: string };
   modules: ModuleDef[]; layouts: Record<string, Layout[]>; layoutRules: Record<string, LayoutRule[]>; pipelines: Pipeline[];
-  currencies: { code: string; name: string; symbol?: string; rate?: number }[]; users: { id: number; name: string; active: boolean }[]; tags: { name: string; color: string }[]; webTabs: { id: number; name: string; url: string; icon: string }[];
+  currencies: { code: string; name: string; symbol?: string; rate?: number }[]; users: { id: number; name: string; active: boolean }[]; tags: { name: string; color: string }[]; ownValues: { key: string; label: string }[]; webTabs: { id: number; name: string; url: string; icon: string }[];
   unread: number; approvals: number; can: { email: boolean; sms: boolean; ai: boolean; chat: boolean; portal: boolean }; session: string;
 }
 export const client = new QueryClient({

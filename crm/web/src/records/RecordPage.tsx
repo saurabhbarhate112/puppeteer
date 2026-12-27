@@ -49,7 +49,7 @@ function Detail({ module, id, d, inside }: { module: string; id: number; d: any;
     addEventListener('keydown', down);
     return () => removeEventListener('keydown', down);
   }, [edit, next, prev, module, id]);
-  const phone = r.mobile || r.phone, facts = (KEYS[module] ?? m.fields.filter((f) => f.key !== 'name' && f.key !== 'owner_id' && !['textarea', 'subform', 'file'].includes(f.type)).slice(0, 4).map((f) => f.key)).map((k) => app.field(module, k)).filter((f): f is FieldDef => !!f);
+  const phone = r.mobile || r.phone, facts = (KEYS[module] ?? m.fields.filter((f) => f.key !== 'name' && f.key !== 'owner_id' && !['textarea', 'subform', 'file'].includes(f.type)).slice(0, 4).map((f) => f.key)).map((k) => app.field(module, k)).filter((f): f is FieldDef => !!f && (f.key !== 'score' || !!r.score));
   const lists = (d.related as any[]).filter((x) => app.mod(x.module)), key = (x: any) => `${x.module}:${x.field}`, name = (x: any) => app.mod(x.module)!.plural + (x.label && lists.filter((y) => y.module === x.module).length > 1 ? ` (${x.label})` : '');
   const shown = lists.filter((x) => x.count > 0 || tab === key(x)), rest = lists.filter((x) => !shown.includes(x));
   const open = lists.find((x) => key(x) === tab), isDoc = DOCS.includes(module), extra = ['products', 'price_books', 'campaigns'].includes(module);
