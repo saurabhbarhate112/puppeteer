@@ -40,12 +40,16 @@ export function Field({ label, required, hint, error, children, full, className 
   const id = useId();
   return (
     <div className={cx('field', full && 'full', className)}>
-      {label && <label htmlFor={id}>{label}{required && <span className="req" aria-hidden>*</span>}</label>}
+      {label && <label htmlFor={id} id={id + 'l'} onClick={() => { const el = document.getElementById(id); if (el && !(el as HTMLInputElement).labels) el.focus(); }}>{label}{required && <span className="req" aria-hidden>*</span>}</label>}
       <FC value={{ id, error, hint: hint ? id + 'h' : undefined }}>{children}</FC>
       {error ? <div className="err" id={id + 'e'} role="alert"><AlertCircle size={13} />{error}</div> : hint ? <div className="hint" id={id + 'h'}>{hint}</div> : null}
     </div>
   );
 }
+/** A helper control inside a field, which has its own name. */
+export const Aside = ({ children }: { children: ReactNode }) => <FC value={null}>{children}</FC>;
+/** For controls the browser cannot tie to a label by itself. */
+export const useLabelled = (own?: string) => { const c = use(FC); return own || !c ? {} : { 'aria-labelledby': c.id + 'l' }; };
 export function useFieldProps(id?: string) {
   const c = use(FC);
   return c ? { id: id ?? c.id, 'aria-invalid': c.error ? true : undefined, 'aria-describedby': c.error ? c.id + 'e' : c.hint } as const : { id } as const;
@@ -184,7 +188,7 @@ function AskBox({ a }: { a: Ask & { done: (v: any) => void } }) {
 
 /* ---------- menus and popovers ---------- */
 export function Popover({ anchor, onClose, children, className, align = 'start', width, label, role = 'dialog' }: { anchor: HTMLElement | null; onClose: () => void; children: ReactNode; className?: string; align?: 'start' | 'end'; width?: number | 'anchor'; label?: string; role?: string }) {
-  const layer = use(Layer), [el, setEl] = useState<HTMLDivElement | null>(null), [pos, setPos] = useState<any>({ visibility: 'hidden' });
+  const layer = use(Layer), [el, setEl] = useState<HTMLDivElement | null>(null), [pos, setPos] = useState<any>({ opacity: 0 }); // not “hidden”: hidden things cannot take the focus
   const close = useRef(onClose); close.current = onClose;
   useLayoutEffect(() => {
     if (!anchor || !el) return;
@@ -244,7 +248,7 @@ export function MenuList({ items, close }: { items: (MenuItem | false | null | u
 export interface Choice { value: any; label: string; sub?: string; color?: string; group?: string; person?: boolean }
 /** One or many choices from a searchable list. `load` fetches choices from the server while typing. */
 export function Picker({ value, onChange, options, load, many, placeholder = 'Choose…', clearable, labels, onCreate, createLabel, small, disabled, label, foot, autoOpen, onDone }: { value: any; onChange: (v: any, picked?: Choice) => void; options?: Choice[]; load?: (q: string) => Promise<Choice[]>; many?: boolean; placeholder?: string; clearable?: boolean; labels?: Record<string, string>; onCreate?: (q: string) => void; createLabel?: (q: string) => string; small?: boolean; disabled?: boolean; label?: string; foot?: ReactNode; autoOpen?: boolean; onDone?: () => void }) {
-  const f = useFieldProps();
+  const f = useFieldProps(), named = useLabelled(label);
   const [open, setOpen] = useState(!!autoOpen), [a, setA] = useState<HTMLElement | null>(null), known = useRef(new Map<string, string>());
   const list: any[] = many ? (Array.isArray(value) ? value : value === null || value === undefined || value === '' ? [] : [value]) : [];
   const name = (v: any) => options?.find((o) => String(o.value) === String(v))?.label ?? labels?.[String(v)] ?? known.current.get(String(v)) ?? String(v);
@@ -253,7 +257,7 @@ export function Picker({ value, onChange, options, load, many, placeholder = 'Ch
   const shut = () => { setOpen(false); onDone?.(); };
   return (
     <>
-      <div {...f} ref={setA} role="combobox" aria-expanded={open} aria-haspopup="listbox" aria-disabled={disabled} aria-label={label} tabIndex={disabled ? -1 : 0} className={cx('fake-input', many && 'multi')} style={{ cursor: disabled ? 'not-allowed' : 'pointer', ...(small && !many ? { height: 28, fontSize: 13 } : {}), ...(disabled ? { background: 'var(--surface-2)' } : {}) }}
+      <div {...f} {...named} ref={setA} role="combobox" aria-expanded={open} aria-haspopup="listbox" aria-disabled={disabled} aria-label={label} tabIndex={disabled ? -1 : 0} className={cx('fake-input', many && 'multi')} style={{ cursor: disabled ? 'not-allowed' : 'pointer', ...(small && !many ? { height: 28, fontSize: 13 } : {}), ...(disabled ? { background: 'var(--surface-2)' } : {}) }}
         onClick={() => !disabled && setOpen(true)} onKeyDown={(e) => { if (disabled || e.target !== e.currentTarget) return; if (['Enter', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); setOpen(true); } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) setOpen(true); else if (e.key === 'Backspace' && clearable && !many) onChange(null); }}>
         {!has && <span className="faint grow clip">{placeholder}</span>}
         {many ? list.map((v) => <Tag key={String(v)} color={color(v)} onRemove={disabled ? undefined : () => onChange(list.filter((x) => x !== v))}>{name(v)}</Tag>) : has && <span className="grow clip">{color(value) ? <Tag color={color(value)}>{name(value)}</Tag> : name(value)}</span>}
@@ -269,24 +273,28 @@ export function Picker({ value, onChange, options, load, many, placeholder = 'Ch
   );
 }
 export function PickList({ options, load, chosen = [], pick, close, onCreate, createLabel, foot, placeholder = 'Search…' }: { options?: Choice[]; load?: (q: string) => Promise<Choice[]>; chosen?: any[]; pick: (c: Choice) => void; close: () => void; onCreate?: (q: string) => void; createLabel?: (q: string) => string; foot?: ReactNode; placeholder?: string }) {
-  const [q, setQ] = useState(''), [cur, setCur] = useState(0), [got, setGot] = useState<Choice[] | null>(null), r = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
+  const [q, setQ] = useState(''), [cur, setCur] = useState(0), [got, setGot] = useState<Choice[] | null>(null), [gotFor, setFor] = useState<string | null>(null), eager = useRef(false), r = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   const id = useId();
   useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
-  useEffect(() => { if (!load) return; let live = true; const t = setTimeout(() => load(q).then((x) => live && setGot(x), () => live && setGot([])), q ? 160 : 0); return () => { live = false; clearTimeout(t); }; }, [q]);
+  useEffect(() => { if (!load) return; let live = true; const t = setTimeout(() => load(q).then((x) => { if (live) { setGot(x); setFor(q); } }, () => { if (live) { setGot([]); setFor(q); } }), q ? 140 : 0); return () => { live = false; clearTimeout(t); }; }, [q]);
   const n = q.trim().toLowerCase();
   const list = load ? got ?? [] : (options ?? []).filter((o) => !n || o.label.toLowerCase().includes(n) || o.sub?.toLowerCase().includes(n)).slice(0, 300);
   useEffect(() => setCur(0), [q, got]);
   useEffect(() => { r.current?.querySelector('.cur')?.scrollIntoView({ block: 'nearest' }); }, [cur]);
-  const canNew = !!onCreate && !!n && !list.some((o) => o.label.toLowerCase() === n), last = list.length + (canNew ? 1 : 0) - 1;
+  // Until the matches for what was typed are in, nothing new is offered and Enter waits.
+  const late = !!load && gotFor !== q;
+  const canNew = !late && !!onCreate && !!n && !list.some((o) => o.label.toLowerCase() === n), last = list.length + (canNew ? 1 : 0) - 1;
   const take = (i: number) => { if (i < list.length) pick(list[i]); else if (canNew) { onCreate!(q.trim()); close(); } };
+  useEffect(() => { if (!late && eager.current) { eager.current = false; if (last >= 0) take(0); } }, [late]);
+  useEffect(() => { eager.current = false; }, [q]);
   const search = !!load || (options?.length ?? 0) > 7 || !!onCreate;
   return (
-    <div onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setCur((c) => Math.min(last, c + 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setCur((c) => Math.max(0, c - 1)); } else if (e.key === 'Enter') { e.preventDefault(); if (last >= 0) take(cur); } else if (e.key === 'Tab') close(); }}>
+    <div onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setCur((c) => Math.min(last, c + 1)); } else if (e.key === 'ArrowUp') { e.preventDefault(); setCur((c) => Math.max(0, c - 1)); } else if (e.key === 'Enter') { e.preventDefault(); if (late) eager.current = true; else if (last >= 0) take(cur); } else if (e.key === 'Tab') close(); }}>
       <div style={{ padding: '6px 6px 0', position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 1 }} className={search ? '' : 'sr'}><input ref={input} className="input s" placeholder={placeholder} aria-label="Search" role="searchbox" aria-controls={id} aria-activedescendant={last >= 0 ? `${id}-${cur}` : undefined} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <div className="menu" role="listbox" id={id} ref={r} aria-multiselectable={undefined}>
         {list.map((o, i) => <div key={String(o.value)}>{o.group && o.group !== list[i - 1]?.group && <div className="head">{o.group}</div>}<button type="button" tabIndex={-1} role="option" id={`${id}-${i}`} aria-selected={chosen.some((c) => String(c) === String(o.value))} className={cx('item', i === cur && 'cur')} onMouseMove={() => i !== cur && setCur(i)} onClick={() => take(i)}>{o.person && <Avatar name={o.label} size="s" />}<span className="grow" style={{ minWidth: 0 }}><span className="clip" style={{ display: 'block' }}>{o.color ? <Tag color={o.color}>{o.label}</Tag> : o.label}</span>{o.sub && <span className="faint small clip" style={{ display: 'block' }}>{o.sub}</span>}</span>{chosen.some((c) => String(c) === String(o.value)) && <Tick size={15} />}</button></div>)}
         {canNew && <button type="button" tabIndex={-1} role="option" aria-selected={false} id={`${id}-${list.length}`} className={cx('item', cur === list.length && 'cur')} onClick={() => take(list.length)}>{createLabel?.(q.trim()) ?? `Add “${q.trim()}”`}</button>}
-        {!list.length && !canNew && <div className="faint small" style={{ padding: '8px 9px' }}>{load && got === null ? 'Searching…' : 'Nothing found'}</div>}
+        {!list.length && !canNew && <div className="faint small" style={{ padding: '8px 9px' }}>{late ? 'Searching…' : 'Nothing found'}</div>}
       </div>
       {foot && <div style={{ borderTop: '1px solid var(--line)', padding: 5, position: 'sticky', bottom: 0, background: 'var(--surface)' }}>{foot}</div>}
     </div>

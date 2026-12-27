@@ -17,7 +17,7 @@ const pw = randomBytes(12).toString('base64url');
 await setPassword(u.id, pw, true);
 db.run('DELETE FROM sessions WHERE user_id = ?', [u.id]);
 db.run('UPDATE users SET active = 1 WHERE id = ?', [u.id]);
-if (twoStep) db.run('UPDATE users SET totp_secret = NULL, totp_enabled = 0, recovery = '[]' WHERE id = ?', [u.id]);
+if (twoStep) db.run("UPDATE users SET totp_secret = NULL, totp_enabled = 0, recovery = '[]' WHERE id = ?", [u.id]);
 db.insert('audit_log', { at: new Date().toISOString(), user_id: null, ip: null, action: 'user.reset_password', module: null, record_id: null, name: u.name, details: JSON.stringify({ from: 'command line', twoStepOff: twoStep }) });
 await db.close();
 console.log(`\n  New password for ${u.name}:  ${pw}\n\n  Sign in with it. You are then asked to choose your own.${twoStep ? '\n  Two-step sign-in is off.' : '\n  Lost the phone for two-step sign-in too? Add --two-step-off'}\n`);

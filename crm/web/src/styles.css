@@ -216,6 +216,6 @@ dialog.side { margin: 0 0 0 auto; height: 100dvh; max-height: none; border-radiu
   .topbar { padding: 0 12px; } .topbar .find kbd, .topbar .btn .lbl { display: none; } .page { padding: 14px 12px 40px; } .fields, .fields.three { grid-template-columns: 1fr; } .sets { grid-template-columns: 1fr; gap: 12px; } .sets > nav { position: static; max-height: none; } .sets.inner > nav { display: none; }
   .input, .select, .area, .fake-input input { font-size: 16px; } dialog { max-height: 94dvh; } dialog:not(.s, .side) { margin-bottom: 0; border-radius: 14px 14px 0 0; max-width: none; } .dlg-body { padding: 4px 16px 16px; } .dlg-foot { padding: 10px 16px; } .cal-m .cell { min-height: 72px; } .cal-m .ev { font-size: 11px; padding: 0 3px; } .board { height: auto; } .lane { width: 84vw; max-height: 70dvh; } .hide-s { display: none !important; } .kv { grid-template-columns: 112px minmax(0, 1fr); }
 }
-@media (max-width: 560px) { .w-s { grid-column: span 12; } }
+@media (max-width: 560px) { .w-s { grid-column: span 12; } .page-head > .grow:first-child, .page-head > h1:first-child { flex: 1 1 100%; } .page-head > h1.grow { flex: 1; } }
 .print-only { display: none; }
 @media print { .print-only { display: block; margin-bottom: 12px; } .side, .topbar, .no-print { display: none !important; } .app { display: block; } body { background: #fff; } .card { box-shadow: none; break-inside: avoid; } }

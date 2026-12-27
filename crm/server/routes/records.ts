@@ -87,6 +87,11 @@ function timeline(ctx: Ctx, module: string, rid: number, kind: string, before: s
   const cut = before || '9999';
   const want = (k: string) => kind === 'all' || kind === k;
   if (want('note')) for (const n of db.all('SELECT * FROM notes WHERE record_id = ? AND created_at < ? ORDER BY created_at DESC LIMIT ?', [rid, cut, size])) items.push({ kind: 'note', id: n.id, at: n.created_at, by: n.portal_author ?? userName(n.user_id), byId: n.user_id, customer: !!n.portal_author, body: n.body, pinned: !!n.pinned, internal: !!n.internal, edited: !!n.updated_at, mine: n.user_id === ctx.user.id || isAdmin(ctx) });
+  // What was said about a deal also belongs to the story of the person and the company.
+  if (want('note') && ['contacts', 'accounts'].includes(module) && can(ctx, 'deals', 'read')) {
+    const v = visibility(ctx, 'deals', 'read');
+    for (const n of db.all(`SELECT n.*, t.name AS deal FROM ${table('deals')} t JOIN notes n ON n.record_id = t.id WHERE t.${module === 'contacts' ? 'contact_id' : 'account_id'} = ? AND t.deleted_at IS NULL AND ${v.sql} AND n.created_at < ? ORDER BY n.created_at DESC LIMIT ?`, [rid, ...v.params, cut, size])) items.push({ kind: 'note', id: n.id, at: n.created_at, by: n.portal_author ?? userName(n.user_id), byId: n.user_id, customer: !!n.portal_author, body: n.body, internal: !!n.internal, edited: !!n.updated_at, on: { module: 'deals', id: n.record_id, name: n.deal } });
+  }
   if (want('email')) for (const e of db.all('SELECT e.id, e.direction, e.from_addr, e.to_addrs, e.subject, substr(e.body_text, 1, 300) AS preview, e.status, e.error, e.at, e.opens, e.clicks, e.opened_at, e.replied_at, e.user_id, e.private, e.account_id, e.campaign_id, e.file_ids FROM email_links l JOIN emails e ON e.id = l.email_id WHERE l.record_id = ? AND e.at < ? ORDER BY e.at DESC LIMIT ?', [rid, cut, size])) {
     const open = !e.private || e.user_id === ctx.user.id;
     items.push({ kind: 'email', id: e.id, at: e.at, by: e.direction === 'out' ? userName(e.user_id) || e.from_addr : e.from_addr, direction: e.direction, to: e.to_addrs, subject: open ? e.subject : 'Private email', preview: open ? e.preview : '', status: e.status, error: e.error, opens: e.opens, clicks: e.clicks, openedAt: e.opened_at, repliedAt: e.replied_at, files: json<any[]>(e.file_ids, []).length, locked: !open });

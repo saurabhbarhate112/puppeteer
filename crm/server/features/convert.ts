@@ -62,7 +62,6 @@ export function convertLead(ctx: Ctx, id: number, o: ConvertOptions = {}): { acc
     // History follows the person.
     const tags = db.all('SELECT g.name FROM record_tags rt JOIN tags g ON g.id = rt.tag_id WHERE rt.record_id = ?', [id]).map((t) => t.name);
     for (const [m, to] of [['contacts', contactId], ['accounts', accountId], ['deals', dealId]] as const) if (to && tags.length) addTags(m, to, tags);
-    db.run("UPDATE notes SET module = 'contacts', record_id = ? WHERE record_id = ?", [contactId, id]);
     db.run("UPDATE attachments SET module = 'contacts', record_id = ? WHERE record_id = ?", [contactId, id]);
     db.run("UPDATE OR IGNORE email_links SET module = 'contacts', record_id = ? WHERE record_id = ?", [contactId, id]);
     if (dealId) db.run("INSERT OR IGNORE INTO email_links (email_id, record_id, module) SELECT email_id, ?, 'deals' FROM email_links WHERE record_id = ?", [dealId, contactId]);
@@ -70,6 +69,7 @@ export function convertLead(ctx: Ctx, id: number, o: ConvertOptions = {}): { acc
     db.run("UPDATE OR IGNORE campaign_members SET module = 'contacts', record_id = ? WHERE record_id = ?", [contactId, id]);
     db.run("UPDATE consents SET module = 'contacts', record_id = ? WHERE record_id = ?", [contactId, id]);
     const target = dealId ? { m: 'deals', id: dealId } : { m: 'contacts', id: contactId };
+    db.run('UPDATE notes SET module = ?, record_id = ? WHERE record_id = ?', [target.m, target.id, id]);
     for (const t of ['tasks', 'meetings', 'calls']) db.run(`UPDATE ${q('m_' + t)} SET related_module = ?, related_id = ?, contact_id = COALESCE(contact_id, ?) WHERE related_id = ?`, [target.m, target.id, contactId, id]);
     updateRecord(ctx, 'leads', id, {}, { raw: { converted_at: now(), converted: JSON.stringify({ accountId, contactId, dealId }) }, silent: true });
     if (getField('leads', 'status')?.options.options?.some((x) => x.value === 'Qualified') && l.status !== 'Qualified') updateRecord({ ...ctx, system: true }, 'leads', id, { status: 'Qualified' }, { silent: true, transition: true });

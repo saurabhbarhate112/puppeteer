@@ -19,7 +19,7 @@ export function fieldChoices(app: App, module: string, o: { linked?: boolean; ta
   if (o.linked !== false) for (const l of m.fields) if (l.type === 'lookup') { const t = app.mod(l.options.module!); if (t) for (const f of t.fields) if (ok(f) && f.type !== 'related') own.push({ value: `${l.key}.${f.key}`, label: `${l.label}: ${f.label}`, group: l.label }); }
   return own;
 }
-export const FieldPicker = ({ module, value, onChange, placeholder = 'Choose a field', small, ...o }: { module: string; value: string | null | undefined; onChange: (v: string) => void; placeholder?: string; small?: boolean; linked?: boolean; tags?: boolean; pick?: (f: FieldDef) => boolean }) => { const app = useApp(); const list = useMemo(() => fieldChoices(app, module, o), [app, module, o.linked, o.tags]); return <Picker value={value} options={list} labels={value ? { [value]: pathLabel(app, module, value) } : undefined} onChange={onChange} placeholder={placeholder} small={small} />; };
+export const FieldPicker = ({ module, value, onChange, placeholder = 'Choose a field', small, label, ...o }: { label?: string; module: string; value: string | null | undefined; onChange: (v: string) => void; placeholder?: string; small?: boolean; linked?: boolean; tags?: boolean; pick?: (f: FieldDef) => boolean }) => { const app = useApp(); const list = useMemo(() => fieldChoices(app, module, o), [app, module, o.linked, o.tags]); return <Picker label={label} value={value} options={list} labels={value ? { [value]: pathLabel(app, module, value) } : undefined} onChange={onChange} placeholder={placeholder} small={small} />; };
 
 function start(f: FieldDef, field: string): Rule {
   const k = kindOf(f.type, f.options.result), op = f.type === 'related' ? 'not_empty' : OPS[k][0][0];
@@ -49,7 +49,7 @@ function RuleRow({ module, rule, onChange }: { module: string; rule: Rule; onCha
   const setOp = (op: FilterOp) => { const list = ['any', 'none'].includes(op), was = ['any', 'none'].includes(rule.op); onChange({ field: rule.field, op, ...(NO_VALUE.has(op) ? {} : { value: op === 'relative' ? 'this_month' : /_n$/.test(op) ? (typeof rule.value === 'number' ? rule.value : 30) : list === was && rule.op !== 'relative' && !/_n$/.test(rule.op) ? rule.value : list ? [] : undefined }) }); };
   return (
     <div className="row g6 wrap">
-      <div style={{ flex: '1 1 150px', minWidth: 0 }}><FieldPicker small module={module} value={rule.field} tags onChange={(k) => { const n = k === 'tags' ? TAGS : fromPath(app, module, k); if (n) onChange(start(n, k)); }} /></div>
+      <div style={{ flex: '1 1 150px', minWidth: 0 }}><FieldPicker label="Field" small module={module} value={rule.field} tags onChange={(k) => { const n = k === 'tags' ? TAGS : fromPath(app, module, k); if (n) onChange(start(n, k)); }} /></div>
       <div style={{ flex: '1 1 130px' }}><Select small aria-label="Condition" value={rule.op} onChange={(o) => setOp(o as FilterOp)} options={ops.map(([value, label]) => ({ value, label }))} /></div>
       {!NO_VALUE.has(rule.op) && <div style={{ flex: '2 1 150px', minWidth: 0 }}><RuleValue f={f} kind={kind} rule={rule} module={rule.field.includes('.') ? app.field(module, rule.field.split('.')[0])!.options.module! : module} onChange={onChange} /></div>}
     </div>

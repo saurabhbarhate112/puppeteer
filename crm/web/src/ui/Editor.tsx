@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify';
 import { Bold, Braces, Heading, Image, Italic, Link2, List, ListOrdered, Quote, Redo2, RemoveFormatting, Underline, Undo2 } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { ask, Menu, useFieldProps, type MenuItem } from './kit.tsx';
+import { ask, Menu, useFieldProps, useLabelled, type MenuItem } from './kit.tsx';
 
 const ALLOW = { USE_PROFILES: { html: true }, FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'object', 'embed', 'video', 'audio', 'base', 'meta', 'link', 'title'], FORBID_ATTR: ['id', 'class', 'srcset', 'autofocus', 'name'], ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|tel:|cid:|data:image\/(?:png|jpe?g|gif|webp);|\/|#|\{\{)/i };
 export const clean = (html: string) => DOMPurify.sanitize(html ?? '', ALLOW);
@@ -18,8 +18,8 @@ export function Html({ html, images = true }: { html: string; images?: boolean }
   return <div className="html" ref={ref} style={{ overflow: 'auto', position: 'relative', contain: 'content' }} />;
 }
 /** A small text editor for email. What you see is what is sent. */
-export function Editor({ value, onChange, minHeight = 180, merge, label = 'Text', extra, disabled }: { value: string; onChange: (html: string) => void; minHeight?: number; merge?: MenuItem[]; label?: string; extra?: ReactNode; disabled?: boolean }) {
-  const box = useRef<HTMLDivElement>(null), last = useRef<string | null>(null), range = useRef<Range | null>(null), props = useFieldProps();
+export function Editor({ value, onChange, minHeight = 180, merge, label, extra, disabled }: { value: string; onChange: (html: string) => void; minHeight?: number; merge?: MenuItem[]; label?: string; extra?: ReactNode; disabled?: boolean }) {
+  const box = useRef<HTMLDivElement>(null), last = useRef<string | null>(null), range = useRef<Range | null>(null), props = useFieldProps(), named = useLabelled(label);
   useEffect(() => { const el = box.current; if (el && value !== last.current) { el.innerHTML = clean(value); last.current = value; } }, [value]);
   const emit = () => { const h = box.current!.innerHTML; const v = /^(\s|<br>|<p><br><\/p>|<div><br><\/div>)*$/.test(h) ? '' : h; last.current = v; onChange(v); };
   const keep = () => { const s = getSelection(); if (s?.rangeCount && box.current?.contains(s.anchorNode)) range.current = s.getRangeAt(0).cloneRange(); };
@@ -44,7 +44,7 @@ export function Editor({ value, onChange, minHeight = 180, merge, label = 'Text'
         {merge && merge.length > 0 && <Menu align="start" label="Insert a field" button={(p) => <button type="button" {...p} disabled={disabled} onMouseDown={(e) => { keep(); e.preventDefault(); }} style={{ display: 'inline-flex', gap: 5, padding: '0 8px', alignItems: 'center' }}><Braces size={14} />Insert field</button>} items={merge.map((m) => ({ ...m, onClick: m.hint !== undefined && typeof m.hint === 'string' ? () => run('insertText', m.hint as string) : m.onClick }))} />}
         {extra && <><span className="grow" />{extra}</>}
       </div>
-      <div {...props} ref={box} className="rte-body html" role="textbox" aria-multiline aria-label={label} contentEditable={!disabled} suppressContentEditableWarning style={{ minHeight }} onInput={emit} onBlur={() => { keep(); }} onKeyUp={keep} onMouseUp={keep}
+      <div {...props} {...named} ref={box} className="rte-body html" role="textbox" aria-multiline aria-label={label ?? ('aria-labelledby' in named ? undefined : 'Text')} contentEditable={!disabled} suppressContentEditableWarning style={{ minHeight }} onInput={emit} onBlur={() => { keep(); }} onKeyUp={keep} onMouseUp={keep}
         onFocus={() => { document.execCommand('defaultParagraphSeparator', false, 'p'); }}
         onPaste={(e) => { const html = e.clipboardData.getData('text/html'); e.preventDefault(); if (html) { const d = document.createElement('div'); d.innerHTML = clean(html); for (const x of d.querySelectorAll<HTMLElement>('[style]')) x.removeAttribute('style'); document.execCommand('insertHTML', false, d.innerHTML); } else document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); }} />
     </div>

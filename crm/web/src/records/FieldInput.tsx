@@ -4,7 +4,7 @@ import type { FieldDef } from '../../../shared/types.ts';
 import { api, qs, upload } from '../lib/api.ts';
 import { openForm, useApp, type App } from '../lib/app.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Button, DateInput, fail, Input, Picker, Select, size, Switch, TextArea, useFieldProps, type Choice } from '../ui/kit.tsx';
+import { Aside, Button, DateInput, fail, Input, Picker, Select, size, Switch, TextArea, useFieldProps, type Choice } from '../ui/kit.tsx';
 import { toLocal } from './values.tsx';
 
 export const findRecords = (module: string, forField?: string, active?: boolean) => async (q: string): Promise<Choice[]> => (await api.get<any[]>(`/lookup/${module}` + qs({ q, for: forField, active: active ? 1 : '' }))).map((r) => ({ value: r.id, label: r.name, sub: [r.info, r.email].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ') || undefined }));
@@ -20,12 +20,12 @@ export function RelatedPicker({ value, onChange, disabled }: { value: { module: 
   const app = useApp(), [module, setModule] = useState(value?.module ?? 'deals');
   const mods = app.modules.filter((m) => m.features.activities || m.custom);
   const m = value?.module ?? (mods.some((x) => x.key === module) ? module : mods[0]?.key);
-  return <div className="row g6"><div style={{ width: 118, flex: 'none' }}><Select aria-label="Kind of record" value={m} disabled={disabled} onChange={(k) => { setModule(k); onChange(null); }} options={mods.map((x) => ({ value: x.key, label: x.label }))} /></div><div className="grow">{m && <RecordPicker key={m} module={m} value={value?.id} name={value?.name} disabled={disabled} onChange={(id, name) => onChange(id ? { module: m, id, name } : null)} />}</div></div>;
+  return <div className="row g6"><div style={{ width: 118, flex: 'none' }}><Aside><Select aria-label="Kind of record" value={m} disabled={disabled} onChange={(k) => { setModule(k); onChange(null); }} options={mods.map((x) => ({ value: x.key, label: x.label }))} /></Aside></div><div className="grow">{m && <RecordPicker key={m} module={m} value={value?.id} name={value?.name} disabled={disabled} onChange={(id, name) => onChange(id ? { module: m, id, name } : null)} />}</div></div>;
 }
 export const peopleChoices = (app: App, me = false): Choice[] => [...(me ? [{ value: 'me', label: 'Me (whoever is looking)' }] : []), ...app.people.map((u) => ({ value: u.id, label: u.id === app.user.id ? `${u.name} (you)` : u.name, person: true }))];
-export function PersonPicker({ value, onChange, clearable, disabled, small, placeholder = 'Choose a person', autoOpen, onDone }: { value: any; onChange: (v: any) => void; clearable?: boolean; disabled?: boolean; small?: boolean; placeholder?: string; autoOpen?: boolean; onDone?: () => void }) {
+export function PersonPicker({ value, onChange, clearable, disabled, small, placeholder = 'Choose a person', autoOpen, onDone, label }: { label?: string; value: any; onChange: (v: any) => void; clearable?: boolean; disabled?: boolean; small?: boolean; placeholder?: string; autoOpen?: boolean; onDone?: () => void }) {
   const app = useApp();
-  return <Picker value={value} options={peopleChoices(app)} labels={value ? { [value]: app.person(value) } : undefined} onChange={onChange} clearable={clearable} disabled={disabled} small={small} placeholder={placeholder} autoOpen={autoOpen} onDone={onDone} />;
+  return <Picker label={label} value={value} options={peopleChoices(app)} labels={value ? { [value]: app.person(value) } : undefined} onChange={onChange} clearable={clearable} disabled={disabled} small={small} placeholder={placeholder} autoOpen={autoOpen} onDone={onDone} />;
 }
 export const optionsOf = (app: App, f: FieldDef, values: Record<string, any>): Choice[] => {
   if (f.module === 'deals' && f.key === 'stage') { const p = app.pipelines.find((x) => x.name === values.pipeline) ?? app.pipelines.find((x) => x.isDefault) ?? app.pipelines[0]; return (p?.stages ?? []).map((s) => ({ value: s.name, label: s.name, color: s.color })); }
