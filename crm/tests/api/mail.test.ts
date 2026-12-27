@@ -113,6 +113,15 @@ test('a mailbox for enquiries makes leads, and fills fields from website emails'
   assert.equal((await a.get(`/records/leads/${l[0].id}/timeline?kind=email`)).items.length, 2);
 });
 
+test('a colleague who puts the shared mailbox in BCC files the email as sent', async () => {
+  const mb = (await a.get('/mailboxes')).find((x: any) => x.email === 'sales@acme.example'), id = await a.add('contacts', { last_name: 'Dropbox', email: 'drop@box.example' }), from = (await sam.get('/boot')).user.email;
+  inbox.push(`From: Sam <${from}>\r\nTo: drop@box.example\r\nSubject: From my phone\r\nMessage-ID: <b1@x>\r\nDate: ${new Date().toUTCString()}\r\n\r\nSee you Friday`, `From: Sam <${from}>\r\nTo: sales@acme.example\r\nSubject: Lunch?\r\nMessage-ID: <b2@x>\r\nDate: ${new Date().toUTCString()}\r\n\r\nNoon`);
+  await a.post(`/mailboxes/${mb.id}/sync`);
+  const e = db.get("SELECT direction, user_id FROM emails WHERE message_id = '<b1@x>'")!; assert.deepEqual([e.direction, e.user_id], ['out', sam.id]);
+  assert.equal((await a.get(`/records/contacts/${id}/timeline?kind=email`)).items.length, 1);
+  assert.equal((await a.list('leads', [rule('email', 'is', from)])).length, 0, 'colleagues do not become leads');
+});
+
 test('scheduled, temporarily refused and bounced messages', async () => {
   const id = await a.add('contacts', { last_name: 'Later', email: 'later@x.example' });
   const n = box.length;

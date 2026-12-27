@@ -29,7 +29,9 @@ export function ingest(account: { id: number; user_id: number | null; email: str
   if (!from) return 'ignored';
   const to = addrs(mail.to), cc = addrs(mail.cc);
   const ours = new Set([account.email.toLowerCase(), ...db.all('SELECT email FROM email_accounts').map((x) => x.email.toLowerCase())]);
-  const outgoing = ours.has(from.email);
+  // A colleague writing to a customer from their own mail program, with this mailbox in BCC or CC, sends rather than receives.
+  const staff = db.get('SELECT id FROM users WHERE email = ? COLLATE NOCASE', [from.email]);
+  const outgoing = ours.has(from.email) || (!!staff && [...to, ...cc].some((x) => !ours.has(x.email)));
   const refs = [mail.inReplyTo, ...[mail.references ?? []].flat()].filter(Boolean) as string[];
   const parent = refs.length ? db.get(`SELECT * FROM emails WHERE message_id IN (${refs.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 1`, refs) : null;
 
@@ -46,7 +48,7 @@ export function ingest(account: { id: number; user_id: number | null; email: str
   const others = (outgoing ? [...to, ...cc] : [from, ...to, ...cc]).map((x) => x.email).filter((e) => !ours.has(e));
   return db.tx(() => {
     const emailId = db.insert('emails', {
-      direction: outgoing ? 'out' : 'in', account_id: account.id, user_id: account.user_id, from_addr: from.email, to_addrs: to.map((x) => x.email).join(', '), cc: cc.map((x) => x.email).join(', '), subject: (mail.subject ?? '(no subject)').slice(0, 500),
+      direction: outgoing ? 'out' : 'in', account_id: account.id, user_id: (outgoing && staff?.id) || account.user_id, from_addr: from.email, to_addrs: to.map((x) => x.email).join(', '), cc: cc.map((x) => x.email).join(', '), subject: (mail.subject ?? '(no subject)').slice(0, 500),
       html: typeof mail.html === 'string' ? mail.html.slice(0, 1e6) : `<pre style="white-space:pre-wrap;font:inherit">${escapeHtml(text.slice(0, 2e5))}</pre>`, body_text: text.slice(0, 2e5), message_id: id, in_reply_to: mail.inReplyTo ?? null, thread: parent?.thread ?? id ?? null,
       status: outgoing ? 'sent' : 'received', at: (mail.date && mail.date.getTime() < Date.now() + 864e5 ? mail.date : new Date()).toISOString(), is_read: outgoing,
     });
@@ -63,7 +65,7 @@ export function ingest(account: { id: number; user_id: number | null; email: str
         const contact = links.find((l) => l.module === 'contacts');
         const c = createRecord(ctx, 'cases', { name: (mail.subject || 'Email enquiry').slice(0, 255), description: text.slice(0, 20000), origin: 'Email', contact_id: contact?.id ?? null, account_id: contact ? load('contacts', contact.id)?.account_id : null, ...form, email: sender }, { loose: true });
         links.push({ module: 'cases', id: c });
-      } else if (account.inbound === 'lead' && !links.length) {
+      } else if (account.inbound === 'lead' && !links.length && !staff) {
         const who = form ? { ...form, last_name: form.last_name ?? sender.split('@')[0] } : { first_name: rest.length ? first : null, last_name: rest.length ? rest.join(' ') : first, description: `${mail.subject ?? ''}\n\n${text.slice(0, 5000)}` };
         links.push({ module: 'leads', id: createRecord(ctx, 'leads', { source: form ? 'Website' : 'Email campaign', ...who, email: sender }, { loose: true }) });
       }

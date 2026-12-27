@@ -21,7 +21,7 @@ const HELP: [string, A[]][] = [
     { q: 'I deleted something by mistake.', a: 'Open the recycle bin in Settings and restore it. Deleted records stay there for the number of days set by your administrator.', to: '/settings/bin', go: 'Open recycle bin' },
   ]],
   ['Email and calendar', [
-    { q: 'How do I send and receive email from here?', a: 'Connect your mailbox in Settings, Email accounts. You need the mail server names and, for Gmail or Outlook, usually an app password. After that you can write from any record, and replies are filed with the right person by themselves.', to: '/settings/mailboxes', go: 'Connect a mailbox' },
+    { q: 'How do I send and receive email from here?', a: 'Connect your mailbox in Settings, Email accounts. For Outlook you sign in at Microsoft. Gmail and most others need an “app password”; the CRM tells you where to make one. After that you can write from any record, and replies are filed with the right person by themselves.', to: '/settings/mailboxes', go: 'Connect a mailbox' },
     { q: 'How do I see when an email was opened?', a: 'Sent emails show “Opened” or “Clicked”. Treat opens as a hint: some mail programs hide them.' },
     { q: 'How can customers book a meeting by themselves?', a: 'Make a booking page in Settings and put its link in your signature or on your website. It only offers times that are free in your calendar.', to: '/settings/booking', go: 'Booking pages' },
     { q: 'How do I see my calendar on my phone?', a: 'Open the calendar, choose Options, then “Show it in my phone or Outlook”, and add the address there.', to: '/calendar', go: 'Open calendar' },
@@ -33,14 +33,16 @@ const HELP: [string, A[]][] = [
   ]],
   ['Making it yours', [
     { q: 'How do I add a field?', a: 'Settings, Modules and fields, choose the module and “Add field”. Text, number, money, date, list, link to another record, formula, file and more. No programming needed.', to: '/settings/modules', go: 'Modules and fields', admin: true },
-    { q: 'How do I change the stages of a deal?', a: 'Settings, Pipelines. You can rename, reorder, add and remove stages, or have several pipelines.', to: '/settings/pipelines', go: 'Pipelines', admin: true },
+    { q: 'How do I change the stages of a deal?', a: 'Settings, Sales pipelines. You can rename, reorder, add and remove stages, or have several pipelines.', to: '/settings/pipelines', go: 'Pipelines', admin: true },
     { q: 'How do I make something happen by itself?', a: 'Settings, Workflows. Choose when it starts (for example “a lead is created”), who it is for, and what happens: send an email, create a task, change a field, tell a colleague.', to: '/settings/workflows', go: 'Workflows', admin: true },
     { q: 'How do I put a form on my website?', a: 'Settings, Web forms. Choose the fields, copy the code and paste it into your website. Entries arrive as leads.', to: '/settings/webforms', go: 'Web forms', admin: true },
+    { q: 'My website already sends enquiries by email. Can they become leads?', a: 'Yes. Connect that mailbox in Settings, Email accounts, tick “The whole team may send from it”, and choose “Make a lead” for unknown people. Lines such as “Name: Jane Doe” fill the right fields by themselves.', to: '/settings/mailboxes', go: 'Email accounts', admin: true },
+    { q: 'Our prices or opening hours are in many templates. Must I change them all?', a: 'Not if you make them an own value: Settings, Company, Your own values. Insert it in your templates with “Insert field”. Change it once, and every template follows.', to: '/settings/company', go: 'Company', admin: true },
   ]],
   ['Your data', [
     { q: 'Where is my data?', a: 'On the computer or server where Hearth runs, in one folder. Nothing is sent anywhere unless you connect a service such as your mail account.' },
     { q: 'Are there backups?', a: 'Yes, automatic ones, every day unless your administrator changed it. You can make one at any time, download it and restore it.', to: '/settings/backups', go: 'Backups', admin: true },
-    { q: 'How do I get my data out?', a: 'Every list has an Export button, in Excel or CSV. A backup holds everything, files included.' },
+    { q: 'How do I get my data out?', a: 'Every list has an Export button, in Excel or CSV. To take everything at once, open Settings, Backups and choose “Download everything as spreadsheets”. A backup holds everything, files included.' },
   ]],
 ];
 export default function Help() {

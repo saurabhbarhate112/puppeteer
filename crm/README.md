@@ -23,7 +23,7 @@ To stop, press Ctrl+C in the window. To start again, do the same as the first ti
 
 The **Get set up** list on your home page walks you through these:
 
-1. **Bring in your contacts.** Open Contacts or Leads → ⋯ → Import. Drop in an Excel or CSV file, for example an export from your old CRM. Columns are matched for you, and an import can be undone.
+1. **Bring in your contacts.** Open Contacts or Leads and choose Import in the menu next to “New”. Drop in an Excel or CSV file, for example an export from your old CRM. Columns are matched for you, and an import can be undone.
 2. **Make a deal.** Drag it through the stages on the board.
 3. **Connect your email** in Settings → Email accounts. Emails then appear next to the right contact.
 4. **Invite your team** in Settings → People.
