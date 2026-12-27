@@ -11,7 +11,7 @@ import { attempt, Button, Check, CopyField, cx, Empty, LinkBtn, Picker, Pop, Pop
 
 type Mode = 'day' | 'week' | 'month' | 'agenda';
 const prefs = saved<{ mode: Mode; kinds: string[]; users: number[] }>('calendar', { mode: 'week', kinds: ['tasks', 'meetings', 'calls'], users: [] });
-const COLOR: Record<string, string> = { meetings: 'violet', calls: 'teal', tasks: 'green' };
+const COLOR: Record<string, string> = { meetings: 'purple', calls: 'teal', tasks: 'green' };
 const PX = 48;
 /** Meetings, calls and tasks of one or more people. Drag to move. */
 export default function CalendarPage() {

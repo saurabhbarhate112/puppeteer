@@ -39,6 +39,7 @@ const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone
 
 export default async function admin(api: FastifyInstance): Promise<void> {
   const as = (what: keyof AdminPerms) => (req: any): Ctx => { requireAdmin(req.ctx, what); return req.ctx; };
+  const either = (req: any): Ctx => { if (!isAdmin(req.ctx, 'security')) requireAdmin(req.ctx, 'users'); return req.ctx; };
   const users = as('users'), sec = as('security'), setup = as('setup'), data = as('data');
   const permsOfProfile = (pid: number): ProfilePerms => { const p = db.get('SELECT perms FROM profiles WHERE id = ?', [pid]); if (!p) throw bad('Choose a permission profile'); return json(p.perms, { modules: {}, fields: {}, admin: {} } as any); };
   /** Nobody can hand out, or take over, more administration rights than they hold themselves. */
@@ -124,7 +125,7 @@ export default async function admin(api: FastifyInstance): Promise<void> {
   });
 
   /* ---------- roles ---------- */
-  api.get('/admin/roles', async (req: any) => { users(req); return db.all('SELECT r.id, r.name, r.parent_id AS parentId, r.share_peers AS sharePeers, r.description, (SELECT COUNT(*) FROM users u WHERE u.role_id = r.id AND u.active = 1) AS people FROM roles r ORDER BY r.id').map((r) => ({ ...r, sharePeers: !!r.sharePeers })); });
+  api.get('/admin/roles', async (req: any) => { either(req); return db.all('SELECT r.id, r.name, r.parent_id AS parentId, r.share_peers AS sharePeers, r.description, (SELECT COUNT(*) FROM users u WHERE u.role_id = r.id AND u.active = 1) AS people FROM roles r ORDER BY r.id').map((r) => ({ ...r, sharePeers: !!r.sharePeers })); });
   const rbody = z.object({ name, parentId: maybeId, sharePeers: z.boolean().default(false), description: text(300).default('') });
   function checkRole(b: z.output<typeof rbody>, self?: number): void {
     if (db.get('SELECT 1 FROM roles WHERE name = ? AND id <> ?', [b.name, self ?? 0])) throw bad('A role with that name already exists', { name: 'Already used' });
@@ -155,7 +156,7 @@ export default async function admin(api: FastifyInstance): Promise<void> {
     for (const [k, v] of Object.entries(b.perms.fields)) { const [m, f] = k.split('.'); if (hasModule(m) && getField(m, f) && f !== 'name') p.fields[k] = v; }
     return { name: b.name, description: b.description, perms: JSON.stringify(p) };
   }
-  api.get('/admin/profiles', async (req: any) => { users(req); return db.all('SELECT p.*, (SELECT COUNT(*) FROM users u WHERE u.profile_id = p.id AND u.active = 1) AS people FROM profiles p ORDER BY p.system DESC, p.name').map((p) => ({ id: p.id, name: p.name, description: p.description, system: !!p.system, perms: json(p.perms, {}), people: p.people })); });
+  api.get('/admin/profiles', async (req: any) => { either(req); return db.all('SELECT p.*, (SELECT COUNT(*) FROM users u WHERE u.profile_id = p.id AND u.active = 1) AS people FROM profiles p ORDER BY p.system DESC, p.name').map((p) => ({ id: p.id, name: p.name, description: p.description, system: !!p.system, perms: json(p.perms, {}), people: p.people })); });
   api.post('/admin/profiles', async (req: any) => { const ctx = sec(req), v = profileRow(ctx, req.body), pid = db.insert('profiles', v); invalidateAccess(); audit(ctx, 'profile.create', { name: v.name }); return { id: pid }; });
   api.put('/admin/profiles/:id', async (req: any) => {
     const ctx = sec(req), pid = num(req.params.id), p = db.get('SELECT * FROM profiles WHERE id = ?', [pid]);
@@ -180,14 +181,14 @@ export default async function admin(api: FastifyInstance): Promise<void> {
   });
 
   /* ---------- groups ---------- */
-  api.get('/admin/groups', async (req: any) => { users(req); return db.all('SELECT * FROM user_groups ORDER BY name').map((g) => { const members = json(g.members, []); return { id: g.id, name: g.name, description: g.description, members, people: expandPeople(members).length }; }); });
+  api.get('/admin/groups', async (req: any) => { either(req); return db.all('SELECT * FROM user_groups ORDER BY name').map((g) => { const members = json(g.members, []); return { id: g.id, name: g.name, description: g.description, members, people: expandPeople(members).length }; }); });
   const gbody = z.object({ name, description: text(300).default(''), members: people.default([]) });
   const groupRow = (raw: any, self = 0) => { const b = parse(gbody, raw); if (db.get('SELECT 1 FROM user_groups WHERE name = ? AND id <> ?', [b.name, self])) throw bad('A group with that name already exists'); if (b.members.some((m) => m.type === 'group' && m.id === self)) throw bad('A group cannot contain itself'); return { ...b, members: JSON.stringify(b.members) }; };
   api.post('/admin/groups', async (req: any) => { const ctx = users(req), v = groupRow(req.body), gid = db.insert('user_groups', v); invalidateAccess(); audit(ctx, 'group.create', { name: v.name }); return { id: gid }; });
   api.put('/admin/groups/:id', async (req: any) => { const ctx = users(req), gid = num(req.params.id), v = groupRow(req.body, gid); if (!db.update('user_groups', gid, v)) throw notFound(); invalidateAccess(); audit(ctx, 'group.change', { name: v.name }); return { ok: true }; });
   api.delete('/admin/groups/:id', async (req: any) => { const ctx = users(req), gid = num(req.params.id), n = db.value('SELECT name FROM user_groups WHERE id = ?', [gid]); db.run('DELETE FROM user_groups WHERE id = ?', [gid]); invalidateAccess(); audit(ctx, 'group.delete', { name: String(n) }); return { ok: true }; });
   /** Names for the people picker; anyone who can set up sharing or automation needs these. */
-  api.get('/people-options', async () => ({ users: [...usersById().values()].filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })), roles: db.all('SELECT id, name FROM roles ORDER BY id'), groups: db.all('SELECT id, name FROM user_groups ORDER BY name') }));
+  api.get('/people-options', async () => ({ users: [...usersById().values()].filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })), roles: db.all('SELECT id, name FROM roles ORDER BY id'), groups: db.all('SELECT id, name FROM user_groups ORDER BY name'), territories: db.all('SELECT id, name FROM territories ORDER BY name') }));
 
   /* ---------- sharing ---------- */
   api.get('/admin/sharing', async (req: any) => { sec(req); return { defaults: modules().map((m) => ({ module: m.key, plural: m.plural, sharing: m.sharing })), rules: db.all('SELECT * FROM sharing_rules ORDER BY module, id').map((r) => ({ id: r.id, module: r.module, name: r.name, from: json(r.from_who, null), cond: json(r.cond, null), to: json(r.to_who, []), access: r.access })) }; });

@@ -11,7 +11,7 @@ export default function Import({ module }: { module: string }) {
   const app = useApp(), m = app.mod(module), [, go] = useLocation(), file = useRef<HTMLInputElement>(null), [step, setStep] = useState(0), [u, setU] = useState<any>(null), [pct, setPct] = useState<number | null>(null), [over, setOver] = useState(false), [job, setJob] = useState<number | null>(null);
   const [o, setO] = useState<any>({ mapping: {}, mode: 'upsert', matchBy: '', dateOrder: 'dmy', createLinked: true, runAutomation: false, assign: 'me', tags: [] });
   useTitle(`Import ${m?.plural ?? ''}`);
-  if (!m?.perms?.import) return <div className="page"><Empty title="Importing is not switched on for you">Ask an administrator to allow it in Settings → Permission sets.</Empty></div>;
+  if (!m?.perms?.import) return <div className="page"><Empty title="Importing is not switched on for you">Ask an administrator to allow it in Settings → Permissions.</Empty></div>;
   const take = async (f?: File | null) => {
     if (!f) return;
     setPct(0);

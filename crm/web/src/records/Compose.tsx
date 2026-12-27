@@ -19,7 +19,7 @@ export default function Compose({ req, onClose }: { req: MailRequest; onClose: (
   const list = useMemo(() => (templates ?? []).filter((t) => !t.module || t.module === req.module), [templates]);
   useEffect(() => { if (req.templateName && templates) { const t = templates.find((x) => x.name === req.templateName); if (t) use(t); } }, [templates]);
   async function use(t: any) {
-    try { const p = await api.post('/emails/preview', { module: req.module, recordId: req.recordId, templateId: t.id }); set({ subject: p.subject, body: p.body + sign + (req.quote ?? ''), ...(!v.to && p.to ? { to: p.to } : {}) }); setTemplate(t.id); } catch (e) { fail(e); }
+    try { const p = await api.post('/emails/preview', { module: req.module, recordId: req.recordId, templateId: t.id }); set({ subject: p.subject, body: p.body + (p.body.includes(app.user.signature || '\0') ? '' : sign) + (req.quote ?? ''), ...(!v.to && p.to ? { to: p.to } : {}) }); setTemplate(t.id); } catch (e) { fail(e); }
   }
   useEffect(() => { if (!req.to && req.recordId && !req.templateName) api.post('/emails/preview', { module: req.module, recordId: req.recordId }).then((p) => { if (p.to) setV((o) => (o.to ? o : { ...o, to: p.to })); if (p.optedOut) toast('This person unsubscribed from mailings. Only write if they expect to hear from you.'); }).catch(() => {}); }, []);
   const send = async () => {
