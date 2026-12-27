@@ -112,6 +112,7 @@ export async function documentPdf(module: string, id: number): Promise<{ name: s
     doc.font('r').fontSize(9).fillColor(ink).text(text, L, doc.y + 3, { width: W, lineGap: 1.5 });
     y = doc.y;
   };
+  if (module === 'invoices' && r.balance > 0) para('How to pay', o.footer);
   para('Notes', r.description);
   para('Terms and conditions', r.terms);
   if (s.showSignature) { if (y + 80 > bottom()) { doc.addPage(); y = 48; } y += 52; doc.moveTo(R - 190, y).lineTo(R, y).lineWidth(0.8).strokeColor(mute).stroke(); doc.font('r').fontSize(8.5).fillColor(mute).text('Authorised signature', R - 190, y + 5, { width: 190, align: 'center' }); }
@@ -120,7 +121,7 @@ export async function documentPdf(module: string, id: number): Promise<{ name: s
   for (let i = 0; i < range.count; i++) {
     doc.switchToPage(i);
     doc.page.margins.bottom = 0;
-    doc.font('r').fontSize(8).fillColor(mute).text([s.footer || o.footer || o.website, range.count > 1 ? `Page ${i + 1} of ${range.count}` : ''].filter(Boolean).join('   ·   '), L, doc.page.height - 42, { width: W, align: 'center', lineBreak: false });
+    doc.font('r').fontSize(8).fillColor(mute).text([s.footer || o.website, range.count > 1 ? `Page ${i + 1} of ${range.count}` : ''].filter(Boolean).join('   ·   '), L, doc.page.height - 42, { width: W, align: 'center', lineBreak: false });
   }
   doc.end();
   await done;

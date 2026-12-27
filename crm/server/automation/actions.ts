@@ -165,6 +165,10 @@ export function checkActions(module: string, actions: Action[]): Action[] {
     if (a.type === 'add_note' && !a.body?.trim()) throw bad('Write the note');
     if (a.type === 'update_field') { const fd = getField(module, a.field); if (!fd || fd.readonly) throw bad('Choose a field to update'); }
     if (a.type === 'create_task' && !a.subject?.trim()) throw bad('Give the task a subject');
+    if ((a.type === 'create_call' || a.type === 'create_meeting') && !a.subject?.trim()) throw bad(`Give the ${a.type === 'create_call' ? 'call' : 'meeting'} a subject`);
+    if (a.type === 'assign' && !a.to && !a.ruleId) throw bad('Choose who becomes the owner');
+    if (a.type === 'send_sms' && !a.body?.trim()) throw bad('Write the text message');
+    if (a.type === 'post_chat' && !a.message?.trim()) throw bad('Write the chat message');
     if (a.type === 'send_email' && !a.templateId && !(a.subject?.trim() && a.body?.trim())) throw bad('Choose an email template or write a subject and message');
     if (a.type === 'send_email' && !a.to?.length) throw bad('Choose who receives the email');
     if (a.type === 'webhook' && !/^https?:\/\//i.test(a.url ?? '')) throw bad('Enter the full web address for the webhook');

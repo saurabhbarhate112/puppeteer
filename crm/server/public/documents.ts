@@ -14,10 +14,10 @@ import { documentPdf } from '../features/pdf.ts';
 import { cash, day, h, lines, message, page, type Safe } from './page.ts';
 import { today } from '../../shared/dates.ts';
 
-/** “Pay online” button address, if the company set one: supports {{number}}, {{amount}} and {{currency}}. */
+/** “Pay online” button address, if the company set one: supports {number}, {amount} and {currency}. */
 const payUrl = (r: any) => {
   const u = getSetting<{ url?: string }>('payments')?.url;
-  return u && r.balance > 0 ? u.replace(/\{\{(number|amount|currency)\}\}/g, (_, k) => encodeURIComponent(k === 'number' ? r.number : k === 'amount' ? Number(r.balance).toFixed(2) : r.currency)) : '';
+  return u && r.balance > 0 ? u.replace(/\{?\{(number|amount|currency)\}\}?/g, (_, k) => encodeURIComponent(k === 'number' ? r.number : k === 'amount' ? Number(r.balance).toFixed(2) : r.currency)) : '';
 };
 
 export function documentView(module: string, r: any, x: { pdf: string; actions?: Safe | '' | null }): Safe {
@@ -30,7 +30,7 @@ export function documentView(module: string, r: any, x: { pdf: string; actions?:
 <p>${account?.name && h`<b>${account.name}</b><br>`}${contact?.name}</p><p class="mute">${facts.map(([k, v], i) => h`${i ? ' · ' : ''}${k}: ${v}`)}</p>
 <div class="scroll"><table><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead><tbody>${items.map((l) => h`<tr><td>${l.product_name}${l.description && h`<br><span class="small mute">${lines(l.description)}</span>`}</td><td class="r">${l.quantity}</td><td class="r">${cash(l.unit_price, r.currency)}</td><td class="r">${cash(lineAmounts(l).total, r.currency)}</td></tr>`)}</tbody></table></div>
 <table class="sum"><tbody>${sums.map(([k, v]) => h`<tr><td>${k}</td><td class="r">${cash(v, r.currency)}</td></tr>`)}<tr class="t"><td>Total</td><td class="r">${cash(r.total, r.currency)}</td></tr>${module === 'invoices' && h`<tr><td>Paid</td><td class="r">${cash(r.amount_paid, r.currency)}</td></tr><tr class="t"><td>Balance due</td><td class="r">${cash(r.balance, r.currency)}</td></tr>`}</tbody></table>
-${r.description && h`<p>${lines(r.description)}</p>`}${r.terms && h`<h2>Terms</h2><p class="small mute">${lines(r.terms)}</p>`}
+${module === 'invoices' && r.balance > 0 && org().footer && h`<h2>How to pay</h2><p>${lines(org().footer)}</p>`}${r.description && h`<p>${lines(r.description)}</p>`}${r.terms && h`<h2>Terms</h2><p class="small mute">${lines(r.terms)}</p>`}
 <div class="row"><a class="btn alt" href="${x.pdf}">Download PDF</a>${payUrl(r) && h`<a class="btn" href="${payUrl(r)}">Pay online</a>`}</div></div>${x.actions ?? ''}`;
 }
 export const canDecide = (r: any) => ['Draft', 'Sent'].includes(r.status) && (!r.valid_until || r.valid_until >= today(org().timezone));

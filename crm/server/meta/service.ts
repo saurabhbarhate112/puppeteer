@@ -274,13 +274,3 @@ export function deleteField(module: string, key: string): void {
     invalidateMeta();
   });
 }
-
-/** Renaming picklist options also renames them on existing records. */
-export function renameOption(module: string, key: string, from: string, to: string): void {
-  const fd = getField(module, key);
-  if (!fd || from === to) return;
-  const t = table(module), c = q(key);
-  if (fd.type === 'multipicklist') {
-    db.run(`UPDATE ${t} SET ${c} = (SELECT json_group_array(CASE WHEN value = ? THEN ? ELSE value END) FROM json_each(${c})) WHERE ${c} LIKE ? ESCAPE '\\'`, [from, to, `%${JSON.stringify(from).slice(1, -1).replace(/[\\%_]/g, (x) => '\\' + x)}%`]);
-  } else db.run(`UPDATE ${t} SET ${c} = ? WHERE ${c} = ?`, [to, from]);
-}

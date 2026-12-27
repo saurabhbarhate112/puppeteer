@@ -1,5 +1,6 @@
 /** Create, read, update, delete – the single path every write goes through, whatever its origin. */
 import type { FieldDef, Rec } from '../../shared/types.ts';
+import { org } from './settings.ts';
 import { matches } from '../../shared/filter.ts';
 import { evalFormula, formulaFields, isVolatile, parseFormula } from '../../shared/formula.ts';
 import { today } from '../../shared/dates.ts';
@@ -326,6 +327,7 @@ export function createRecord(ctx: Ctx, module: string, input: any, o: SaveOpts =
     if (items) applyTotals(rec, items);
     for (const fd of m.fields) if (fd.type === 'autonumber') rec[fd.key] = nextNumber(fd);
     if (module === 'invoices') rec.amount_paid = 0;
+    if (!rec.terms && ['quotes', 'sales_orders', 'invoices'].includes(module)) rec.terms = org().terms || null; // the company's standard terms
     Object.assign(rec, o.raw);
     checkRules(ctx, module, rec, null, changed, o);
     applyFormulas(ctx, module, rec);

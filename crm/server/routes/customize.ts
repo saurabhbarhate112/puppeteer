@@ -2,8 +2,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { FieldDef, FieldType } from '../../shared/types.ts';
 import { db, json, q as ident } from '../db/index.ts';
-import { checkOptions, createField, createModule, deleteField, deleteModule, fieldMap, getField, getModule, hasModule, invalidateMeta, layoutsOf, modules, picklistSets, pipelines, renameOption, table } from '../meta/service.ts';
-import { isAdmin, need, requireAdmin, systemCtx, userName, type Ctx } from '../core/access.ts';
+import { checkOptions, createField, createModule, deleteField, deleteModule, fieldMap, getField, getModule, hasModule, invalidateMeta, layoutsOf, modules, picklistSets, pipelines, table } from '../meta/service.ts';
+import { renameOptions } from '../meta/rename.ts';
+import { invalidateAccess, isAdmin, need, requireAdmin, systemCtx, userName, type Ctx } from '../core/access.ts';
 import { audit } from '../core/audit.ts';
 import { emit } from '../core/bus.ts';
 import { bad, forbidden, notFound } from '../core/errors.ts';
@@ -12,6 +13,7 @@ import { checkFormula, recalc, refreshRollup } from '../core/records.ts';
 import { invalidateBlueprints } from '../automation/blueprint.ts';
 import { invalidateWorkflows } from '../automation/workflows.ts';
 import { invalidateApprovals } from '../automation/approvals.ts';
+import { invalidateTerritories } from '../features/events.ts';
 import { filter, id, name, num, parse, text, z } from '../http.ts';
 
 const key = z.string().max(80);
@@ -24,11 +26,13 @@ const options = z.object({
   dependsOn: key.nullish(), dependency: z.record(z.string(), z.array(z.string())).nullish(), columns: z.array(z.object({ key: z.string().max(40).default(''), label: z.string().trim().min(1).max(60), type: z.enum(['text', 'number', 'currency', 'date', 'picklist', 'boolean']), options: z.array(z.string()).max(100).optional() })).max(15).optional(),
   decimals: z.number().int().min(0).max(6).optional(), min: z.number().nullish(), max: z.number().nullish(), maxLength: z.number().int().min(1).max(100000).nullish(), colored: z.boolean().optional(),
 });
-const clean = (o: any): any => { const x: any = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined)); if (x.options) x.options = x.options.map(({ was: _w, ...r }: any) => r); if (x.columns) x.columns = x.columns.map((c: any, i: number) => ({ ...c, key: c.key || `c${i + 1}` })); return x; };
+const clean = (o: any): any => { const x: any = Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined)); if (x.options) x.options = x.options.map(({ was: _w, ...r }: any) => r); if (x.columns) { let n = Math.max(0, ...x.columns.map((c: any) => Number(/^c(\d+)$/.exec(c.key)?.[1] ?? 0))); x.columns = x.columns.map((c: any) => ({ ...c, key: c.key || `c${++n}` })); } return x; };
 
 export default async function customize(api: FastifyInstance): Promise<void> {
   const admin = (req: any): Ctx => { requireAdmin(req.ctx, 'customize'); return req.ctx; };
   const changed = (ctx: Ctx, what: string, module: string | undefined, label: string, details?: any) => { invalidateMeta(); audit(ctx, what, { module, name: label, details }); emit({ type: 'meta' }); };
+  const pairs = (l: { value: string; was?: string }[]) => l.filter((x) => x.was && x.was !== x.value).map((x) => ({ from: x.was!, to: x.value }));
+  const refreshRules = () => { invalidateMeta(); invalidateWorkflows(); invalidateBlueprints(); invalidateApprovals(); invalidateAccess(); invalidateTerritories(); };
 
   /* ---------- list views ---------- */
   const vbody = z.object({ name, shared: z.boolean().default(false), kind: z.enum(['table', 'kanban', 'chart', 'split', 'calendar']).default('table'), filter: filter.nullish(), columns: z.array(z.string().max(130)).min(1).max(40), sort: z.array(z.object({ field: z.string().max(130), dir: z.enum(['asc', 'desc']) })).max(3).default([]), group: key.nullish() });
@@ -159,10 +163,13 @@ export default async function customize(api: FastifyInstance): Promise<void> {
       if (o.dependsOn === fd.key) throw bad('A field cannot control itself');
       const inUse = ['picklist', 'multipicklist'].includes(fd.type) && !o.setId ? (b.options.options ?? []) : [];
       db.tx(() => {
-        for (const x of inUse) if (x.was && x.was !== x.value) renameOption(module, fd.key, x.was, x.value);
+        const map = pairs(inUse);
+        if (o.dependency) o.dependency = Object.fromEntries(Object.entries(o.dependency).map(([k, l]: any) => [k, l.map((x: string) => map.find((p) => p.from === x)?.to ?? x)]));
         v.options = JSON.stringify(o);
         db.update('fields', fd.id, v);
+        renameOptions(module, fd.key, map);
       });
+      if (inUse.length) refreshRules();
     } else if (Object.keys(v).length) db.update('fields', fd.id, v);
     changed(ctx, 'field.change', module, v.label ?? fd.label, Object.keys(v));
     const now = getField(module, fd.key)!;
@@ -216,9 +223,10 @@ export default async function customize(api: FastifyInstance): Promise<void> {
     if (!db.get('SELECT 1 FROM picklist_sets WHERE id = ?', [pid])) throw notFound();
     if (db.get('SELECT 1 FROM picklist_sets WHERE name = ? AND id <> ?', [b.name, pid])) throw bad('A list with that name already exists');
     db.tx(() => {
-      for (const m of modules()) for (const f of m.fields) if (f.options.setId === pid) for (const x of b.options) if (x.was && x.was !== x.value) renameOption(m.key, f.key, x.was, x.value);
+      for (const m of modules()) for (const f of m.fields) if (f.options.setId === pid) renameOptions(m.key, f.key, pairs(b.options));
       db.update('picklist_sets', pid, { name: b.name, options: JSON.stringify(clean(b).options) });
     });
+    refreshRules();
     changed(ctx, 'picklist.change', undefined, b.name);
     return { ok: true };
   });
@@ -252,11 +260,13 @@ export default async function customize(api: FastifyInstance): Promise<void> {
       const renamed = b.stages.filter((s) => s.was && s.was !== s.name && p.stages.some((x) => x.name === s.was));
       renamed.forEach((s, i) => db.run('UPDATE m_deals SET stage = ? WHERE pipeline = ? AND stage = ?', [`\u0000${i}`, p.name, s.was]));
       renamed.forEach((s, i) => { db.run('UPDATE m_deals SET stage = ? WHERE pipeline = ? AND stage = ?', [s.name, p.name, `\u0000${i}`]); db.run("UPDATE stage_history SET to_value = ? WHERE module = 'deals' AND field = 'stage' AND to_value = ? AND record_id IN (SELECT id FROM m_deals WHERE pipeline = ?)", [s.name, s.was, p.name]); });
-      if (b.name !== p.name) db.run('UPDATE m_deals SET pipeline = ? WHERE pipeline = ?', [b.name, p.name]);
+      // A stage name that another pipeline also uses keeps its old name in saved filters.
+      renameOptions('deals', 'stage', renamed.filter((s) => !pipelines().some((x) => x.id !== p.id && x.stages.some((y) => y.name === s.was))).map((s) => ({ from: s.was!, to: s.name })), { records: false });
+      if (b.name !== p.name) { db.run('UPDATE m_deals SET pipeline = ? WHERE pipeline = ?', [b.name, p.name]); renameOptions('deals', 'pipeline', [{ from: p.name, to: b.name }], { records: false }); }
       if (b.isDefault) db.run('UPDATE pipelines SET is_default = 0');
       db.update('pipelines', p.id, { name: b.name, is_default: b.isDefault || p.isDefault, stages: strip(b.stages) });
     });
-    invalidateBlueprints();
+    refreshRules();
     changed(ctx, 'pipeline.change', 'deals', b.name);
     return { ok: true };
   });
@@ -273,6 +283,7 @@ export default async function customize(api: FastifyInstance): Promise<void> {
 
   /* ---------- extra menu entries ---------- */
   const tab = z.object({ name, url: z.string().trim().max(1000).regex(/^https?:\/\/[^\s]+$/i), icon: z.string().max(40).default('globe') });
+  api.get('/setup/web-tabs', async (req: any) => { admin(req); return db.all('SELECT id, name, url, icon FROM web_tabs ORDER BY position, id'); });
   api.post('/setup/web-tabs', async (req: any) => { const ctx = admin(req), b = parse(tab, req.body), tid = db.insert('web_tabs', { ...b, position: 100 }); changed(ctx, 'webtab.create', undefined, b.name); return { id: tid }; });
   api.put('/setup/web-tabs/:id', async (req: any) => { const ctx = admin(req), b = parse(tab, req.body); if (!db.update('web_tabs', num(req.params.id), b)) throw notFound(); changed(ctx, 'webtab.change', undefined, b.name); return { ok: true }; });
   api.delete('/setup/web-tabs/:id', async (req: any) => { const ctx = admin(req); db.run('DELETE FROM web_tabs WHERE id = ?', [num(req.params.id)]); changed(ctx, 'webtab.delete', undefined, 'Web tab'); return { ok: true }; });
