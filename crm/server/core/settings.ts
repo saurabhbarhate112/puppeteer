@@ -11,7 +11,7 @@ const ORG: OrgSettings = {
   company: 'My company', tagline: '', address: '', email: '', phone: '', website: '', taxId: '', logoFileId: null,
   timezone: 'UTC', currency: 'USD', locale: 'en-US', dateFormat: 'dmy', weekStart: 1, fiscalStart: 1,
   businessHours: { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }, holidays: [],
-  baseUrl: '', accent: 'pine', terms: '', footer: '',
+  baseUrl: '', accent: 'navy', terms: '', footer: '',
 };
 export interface SecuritySettings { sessionHours: number; idleMinutes: number; require2fa: boolean; allowedIps: string[]; maxFailed: number; lockMinutes: number; auditDays: number; exportAdminsOnly: boolean }
 const SECURITY: SecuritySettings = { sessionHours: 168, idleMinutes: 0, require2fa: false, allowedIps: [], maxFailed: 8, lockMinutes: 15, auditDays: 0, exportAdminsOnly: false };

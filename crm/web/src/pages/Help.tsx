@@ -14,7 +14,7 @@ const HELP: [string, A[]][] = [
     { q: 'How do I add a colleague?', a: 'Go to Settings, People, and choose “Add a person”. They get their own sign-in and see what their role allows.', to: '/settings/people', go: 'Open People', admin: true },
   ]],
   ['Every day', [
-    { q: 'What should I do today?', a: 'The Home page shows your tasks that are due, today’s calendar, things waiting for your approval and deals that need attention.', to: '/home', go: 'Go to Home' },
+    { q: 'What should I do today?', a: 'Home shows one thing at a time: a task that is due, a deal that went quiet, a new lead or a late invoice. Call or write from the card, or choose Later to move it to another day. After a call, press how it went: the call is saved and, if needed, it comes back by itself. What comes next is on the right.', to: '/home', go: 'Go to Home' },
     { q: 'How do I change something quickly?', a: 'On a record, point at a field and click it: type and press Enter. In a list, do the same with the pencil in a cell. On the board, drag a deal to another stage.' },
     { q: 'How do I change many records at once?', a: 'Tick the boxes in a list. A bar appears where you can change a field, the owner or tags, send a mass email, add to a campaign, merge or delete.' },
     { q: 'How do I save a list with a filter?', a: 'Set the filter and the columns you like, then choose “Save as new view”. You can share it with the team.' },

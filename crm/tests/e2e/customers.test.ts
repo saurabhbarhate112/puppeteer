@@ -1,7 +1,7 @@
 /** What customers see: web form, booking page, portal. And email, against a real mail server. */
 import assert from 'node:assert/strict';
 import { SMTPServer } from 'smtp-server';
-import { base, drainJobs, setup } from '../helper.ts';
+import { day, base, drainJobs, setup } from '../helper.ts';
 import { person, step } from './browser.ts';
 import { approve, CLIENT, loginUrl, SECRET } from '../microsoft.ts';
 
@@ -31,6 +31,15 @@ step('write to a contact; it arrives, and opening it is noticed', async () => {
   await p.sees('Your visit on Friday');
   const pixel = mail.at(-1)!.text.replace(/=\r?\n/g, '').replace(/=3D/g, '=').match(/https?:\/\/[^"\s]+\/t\/[^"\s]+/)?.[0];
   if (pixel) { await guest.context().request.get(pixel.replace(/^https?:\/\/[^/]+/, base)); await p.reload(); await p.settle(); await p.sees(/opened/i); }
+});
+
+step('Home: write to the person a task is about', async () => {
+  const id = (await admin.list('contacts', [{ field: 'email', op: 'is', value: 'olga@stern.example' }]))[0].id;
+  await admin.add('tasks', { name: 'Send Olga the menu', priority: 'High', due_date: day(0), related: { module: 'contacts', id } });
+  await p.visit('/home');
+  await p.getByRole('region', { name: 'Next up' }).getByRole('button', { name: 'Write to Olga' }).click();
+  await p.fill('Subject', 'The menu'); await p.locator('dialog[open] [contenteditable=true]').first().fill('Here it is.'); await p.press(/^Send$/); await p.closed();
+  await drainJobs(); assert.deepEqual(mail.at(-1)!.to, ['olga@stern.example']);
 });
 
 let form = '';

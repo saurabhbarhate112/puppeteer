@@ -11,7 +11,7 @@ import { getSetting, org } from '../core/settings.ts';
 import { displayValue } from '../core/values.ts';
 
 const fonts = path.join(path.dirname(createRequire(import.meta.url).resolve('dejavu-fonts-ttf/package.json')), 'ttf');
-export const ACCENTS: Record<string, string> = { pine: '#1f6b52', blue: '#2458b8', plum: '#7a3b86', brick: '#b0452c', slate: '#3b4754', ochre: '#94660f' };
+export const ACCENTS: Record<string, string> = { navy: '#1a2151', pine: '#1f6b52', blue: '#2458b8', plum: '#7a3b86', brick: '#b0452c', slate: '#3b4754', ochre: '#94660f' };
 
 export interface PdfSettings { titles: Record<string, string>; showCode: boolean; showDiscount: boolean; showTax: boolean; showSignature: boolean; footer: string }
 export const pdfSettings = (): PdfSettings => ({ titles: {}, showCode: false, showDiscount: true, showTax: true, showSignature: false, footer: '', ...getSetting('pdf', {}) });
@@ -22,7 +22,7 @@ export async function documentPdf(module: string, id: number): Promise<{ name: s
   const o = org();
   const s = pdfSettings();
   const f = formatOptions();
-  const accent = ACCENTS[o.accent] ?? ACCENTS.pine;
+  const accent = ACCENTS[o.accent] ?? ACCENTS.navy;
   const items = lineItems(id);
   const cur = (v: any) => exactMoney(v, r.currency, f);
   const doc = new PDFDocument({ size: 'A4', margins: { top: 48, bottom: 60, left: 48, right: 48 }, bufferPages: true, info: { Title: `${m.label} ${r.number ?? ''}`.trim(), Author: o.company } });

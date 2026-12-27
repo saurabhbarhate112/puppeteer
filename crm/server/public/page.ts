@@ -40,7 +40,7 @@ export interface PageOpts { title: string; body: Safe; embed?: boolean; wide?: b
 export function page(req: FastifyRequest, reply: FastifyReply, o: PageOpts): FastifyReply {
   const nonce = crypto.randomBytes(16).toString('base64');
   const g = org();
-  const accent = ACCENTS[o.accent ?? g.accent] ?? ACCENTS.pine;
+  const accent = ACCENTS[o.accent ?? g.accent] ?? ACCENTS.navy;
   reply.header('content-security-policy', `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors ${o.embed ? '*' : "'none'"}`);
   if (o.embed) reply.header('x-frame-options', ''); else reply.header('x-frame-options', 'DENY');
   reply.header('cache-control', 'no-store').type('text/html; charset=utf-8').code(o.status ?? 200);

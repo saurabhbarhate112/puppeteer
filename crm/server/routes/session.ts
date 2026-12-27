@@ -63,7 +63,7 @@ export default async function session(api: FastifyInstance): Promise<void> {
   api.post('/setup', open, async (req: any, reply) => {
     if (installed() || settingUp) throw bad('This CRM is already set up. Sign in instead.');
     if (!trustedHost(req)) throw forbidden('Open the CRM by its local address to finish setup');
-    const b = parse(z.object({ company: name, name, email, password: z.string(), currency: z.string().refine(money, 'Choose a currency'), timezone: tzField, locale: z.string().max(20).regex(/^[A-Za-z0-9-]+$/).default('en-US'), dateFormat: z.enum(['dmy', 'mdy', 'ymd']).default('dmy'), weekStart: z.number().int().min(0).max(6).default(1), privateRecords: z.boolean().default(false), hidden: z.array(z.string()).max(30).default([]), sample: z.boolean().default(false), accent: z.string().max(20).default('pine') }), req.body);
+    const b = parse(z.object({ company: name, name, email, password: z.string(), currency: z.string().refine(money, 'Choose a currency'), timezone: tzField, locale: z.string().max(20).regex(/^[A-Za-z0-9-]+$/).default('en-US'), dateFormat: z.enum(['dmy', 'mdy', 'ymd']).default('dmy'), weekStart: z.number().int().min(0).max(6).default(1), privateRecords: z.boolean().default(false), hidden: z.array(z.string()).max(30).default([]), sample: z.boolean().default(false), accent: z.string().max(20).default('navy') }), req.body);
     const problem = passwordProblem(b.password, [b.email.split('@')[0], b.name]);
     if (problem) throw bad(problem, { password: problem });
     settingUp = true;

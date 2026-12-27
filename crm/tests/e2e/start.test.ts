@@ -22,7 +22,7 @@ step('first start: three steps, then a CRM with sample data', async () => {
   await p.press('Start using Hearth');
   await p.sees(/^Good (morning|afternoon|evening), Ada$/);
   await p.sees('Northwind Traders');
-  await p.sees('Your tasks');
+  await p.sees('After this'); await p.sees(/of \d+ done today/);
 });
 
 step('sign out and in again; a wrong password says so', async () => {

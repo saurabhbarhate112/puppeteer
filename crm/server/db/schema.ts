@@ -148,6 +148,8 @@ const MIGRATIONS: string[] = [
   CREATE VIRTUAL TABLE search USING fts5(title, body, module UNINDEXED, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
   `,
   'ALTER TABLE email_accounts ADD COLUMN oauth TEXT;',
+  // The navy look replaced green as the standard one.
+  `UPDATE settings SET value = json_set(value, '$.accent', 'navy') WHERE key = 'org' AND json_extract(value, '$.accent') = 'pine';`,
 ];
 
 export function migrate(): void {

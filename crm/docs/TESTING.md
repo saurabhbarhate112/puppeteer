@@ -5,8 +5,8 @@ Last full run: 27 December 2026, Linux, Node.js 22 (the Docker image: Node.js 24
 | Suite | Tests | Passed | Command |
 |---|---|---|---|
 | Calculations and rules | 6 | 6 | `npm run test:unit` |
-| Server: every function through the API, with real mail connections | 119 | 119 | `npm run test:api` |
-| Browser: what a person clicks and types | 46 | 46 | `npm run test:e2e` |
+| Server: every function through the API, with real mail connections | 121 | 121 | `npm run test:api` |
+| Browser: what a person clicks and types | 54 | 54 | `npm run test:e2e` |
 | Speed with 270,000 records | 37 measurements | all within limits | `npm run test:perf` |
 | Known weak spots in used packages | | 0 found | `npm audit` |
 
@@ -23,6 +23,8 @@ The browser tests need Playwright and a built app: `npm i -D playwright && npx p
 **Customers.** Web form, booking and cancelling a meeting, portal with invoice and question, opening and clicking emails.
 
 **Email over real connections** to small local mail servers: sending, receiving, replies, bounces, servers that refuse for a while, mailings with opt-outs, Microsoft sign-in with renewal, withdrawal and outage.
+
+**Home, one thing at a time.** The most pressing task comes first with the person, the amount and the last note. Each button does what it says: a call is saved with how it went, “No answer” brings it back tomorrow, “Later” can be undone, and mail goes to the right person.
 
 **Every screen.** About 100 screens and all “New” forms, on a desk and on a phone in dark mode: no errors, nothing cut off, every control has a name for screen readers. Menus work with the keyboard alone.
 

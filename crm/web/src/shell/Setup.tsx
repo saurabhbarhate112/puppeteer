@@ -16,7 +16,7 @@ export default function Setup({ boot }: { boot: Boot & { modules: any[]; currenc
   useTitle('Welcome');
   const region = lang.split('-')[1] ?? '', guess = BY_REGION[region] ?? (/^Europe\//.test(zone) ? 'EUR' : 'USD');
   const [step, setStep] = useState(0), [err, setErr] = useState<Record<string, string>>({}), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
-  const [v, setV] = useState({ company: '', name: '', email: '', password: '', currency: guess, timezone: zone, locale: lang, dateFormat: region === 'US' ? 'mdy' : 'dmy', weekStart: ['US', 'CA', 'IN', 'JP'].includes(region) ? 0 : 1, accent: 'pine', privateRecords: false, hidden: [] as string[], sample: true });
+  const [v, setV] = useState({ company: '', name: '', email: '', password: '', currency: guess, timezone: zone, locale: lang, dateFormat: region === 'US' ? 'mdy' : 'dmy', weekStart: ['US', 'CA', 'IN', 'JP'].includes(region) ? 0 : 1, accent: 'navy', privateRecords: false, hidden: [] as string[], sample: true });
   const set = (x: Partial<typeof v>) => { setV({ ...v, ...x }); setErr({}); setMsg(''); };
   const groups = useMemo(() => [...new Set(boot.modules.map((m: any) => m.group))].filter((g) => g !== 'Sales' && g !== 'Activities').map((g) => ({ g, keys: boot.modules.filter((m: any) => m.group === g).map((m: any) => m.key), names: boot.modules.filter((m: any) => m.group === g).map((m: any) => m.plural).join(', ') })), []);
   const check = (): boolean => {

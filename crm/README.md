@@ -29,6 +29,8 @@ The **Get set up** list on your home page walks you through these:
 4. **Invite your team** in Settings → People.
 5. **Add your logo** in Settings → Company.
 
+**Home** shows the next thing to do in one big card. Call or write from there, then press how it went. The call is saved and the next thing comes up. **Later** moves it to another day.
+
 Press `Ctrl K` (`⌘ K` on a Mac) anywhere to find or open anything. **Help** in your account menu explains the rest.
 
 ## Let colleagues in

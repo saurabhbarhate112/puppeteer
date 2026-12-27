@@ -34,7 +34,7 @@ const HelpPage = lazy(() => import('../pages/Help.tsx'));
 const SettingsPage = lazy(() => import('../settings/Settings.tsx'));
 const MicrosoftReturn = lazy(() => import('../settings/You.tsx').then((m) => ({ default: m.MicrosoftReturn })));
 
-const slim = saved('slim', false), folded = saved<string[]>('folded', []);
+const slim = saved('slim', false), folded = saved<string[]>('folded', ['Activities', 'Marketing', 'Quotes & billing', 'Support', 'Insights', 'More']);
 export const TOOLS = [['/home', 'Home', Home], ['/calendar', 'Calendar', Calendar], ['/mail', 'Email', Mail]] as const;
 
 export default function Shell() {
@@ -52,7 +52,7 @@ export default function Shell() {
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <header className="topbar">
           <Button kind="ghost" className="burger" aria-label="Menu" icon={<MenuIcon size={19} />} onClick={() => setOpen(!open)} />
-          <div className="grow"><button className="find" onClick={() => finder.set(true)}><Search size={15} /><span className="clip">Search or jump to…</span><kbd>{/Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button></div>
+          <div className="grow"><button className="find" onClick={() => finder.set(true)}><Search size={18} /><span className="clip">Find anyone or anything</span><kbd>{/Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button></div>
           <NewMenu />
           <Bells />
           <Me onKeys={() => setKeys(true)} />
@@ -97,24 +97,24 @@ function Side() {
   const app = useApp(), [path] = useLocation(), isSlim = slim.use(), shut = folded.use();
   const groups = [...new Set(app.modules.filter((m) => !m.hidden).map((m) => m.group))].filter((g) => g !== 'Insights');
   const item = (to: string, icon: ReactNode, label: string, badge?: number) => { const on = to === '/home' ? path === '/' || path === '/home' : path === to || path.startsWith(to + '/'); return <Link key={to} href={to} className={cx('nav', on && 'on')} aria-current={on ? 'page' : undefined} title={isSlim ? label : undefined}>{icon}<span className="clip">{label}</span>{!!badge && <span className="badge">{badge > 99 ? '99+' : badge}</span>}</Link>; };
-  const group = (name: string, items: ReactNode[]) => { const all = items.filter(Boolean); return all.length > 0 && <div key={name}><button className="grp" aria-expanded={!shut.includes(name)} onClick={() => folded.set(shut.includes(name) ? shut.filter((x) => x !== name) : [...shut, name])}>{name}<ChevronDown size={13} /></button>{(!shut.includes(name) || isSlim) && all}</div>; };
+  const group = (name: string, items: ReactNode[]) => { const all = items.filter(Boolean); return all.length > 0 && <div key={name}><button className="grp" aria-expanded={!shut.includes(name)} onClick={() => folded.set(shut.includes(name) ? shut.filter((x) => x !== name) : [...shut, name])}>{name}<ChevronDown size={13} /></button>{!shut.includes(name) || isSlim ? all : all.filter((x: any) => x?.props?.['aria-current'])}</div>; };
   const can = (m: string) => app.mod(m) && !app.mod(m)!.hidden;
-  const section = (g: string) => group(g, [...app.modules.filter((m) => m.group === g && !m.hidden).map((m) => item(`/m/${m.key}`, <Icon name={m.icon} />, m.plural)), g === 'Marketing' && item('/mailings', <Mail size={17} strokeWidth={1.8} />, 'Mass email')]), nav = useRef<HTMLElement>(null);
+  const section = (g: string) => group(g, [...app.modules.filter((m) => m.group === g && !m.hidden).map((m) => item(`/m/${m.key}`, <Icon name={m.icon} />, m.plural)), g === 'Marketing' && item('/mailings', <Mail size={19} strokeWidth={1.9} />, 'Mass email')]), nav = useRef<HTMLElement>(null);
   useEffect(() => { nav.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); }, [path]);
   return (
     <aside className="side">
       <div className="side-top"><img src={app.org.logo ? '/logo' : '/icon.svg'} alt="" /><span className="name clip">{app.org.company}</span></div>
       <nav aria-label="Main" ref={nav}>
-        {TOOLS.map(([to, label, I]) => item(to, <I size={17} strokeWidth={1.8} aria-hidden />, label))}
-        {app.approvals > 0 && item('/approvals', <ShieldCheck size={17} strokeWidth={1.8} />, 'Approvals', app.approvals)}
+        {TOOLS.map(([to, label, I]) => item(to, <I size={19} strokeWidth={1.9} aria-hidden />, label))}
+        {app.approvals > 0 && item('/approvals', <ShieldCheck size={19} strokeWidth={1.9} />, 'Approvals', app.approvals)}
         {groups.slice(0, 2).map(section)}
-        {group('Insights', [item('/dashboards', <Gauge size={17} strokeWidth={1.8} />, 'Dashboards'), item('/reports', <BarChart3 size={17} strokeWidth={1.8} />, 'Reports'), can('deals') && item('/forecast', <TrendingUp size={17} strokeWidth={1.8} />, 'Forecast')])}
+        {group('Insights', [item('/dashboards', <Gauge size={19} strokeWidth={1.9} />, 'Dashboards'), item('/reports', <BarChart3 size={19} strokeWidth={1.9} />, 'Reports'), can('deals') && item('/forecast', <TrendingUp size={19} strokeWidth={1.9} />, 'Forecast')])}
         {groups.slice(2).map(section)}
-        {group('More', [item('/documents', <FolderOpen size={17} strokeWidth={1.8} />, 'Documents'), !app.approvals && item('/approvals', <ShieldCheck size={17} strokeWidth={1.8} />, 'Approvals'), ...app.webTabs.map((t) => item(`/tab/${t.id}`, <Icon name={t.icon || 'globe'} />, t.name))])}
+        {group('More', [item('/documents', <FolderOpen size={19} strokeWidth={1.9} />, 'Documents'), !app.approvals && item('/approvals', <ShieldCheck size={19} strokeWidth={1.9} />, 'Approvals'), ...app.webTabs.map((t) => item(`/tab/${t.id}`, <Icon name={t.icon || 'globe'} />, t.name))])}
       </nav>
       <div className="side-foot">
-        {item('/settings', <Settings size={17} strokeWidth={1.8} />, 'Settings')}
-        <button className="nav hide-s" style={{ width: '100%' }} onClick={() => slim.set(!isSlim)} aria-label={isSlim ? 'Expand menu' : 'Collapse menu'} title={isSlim ? 'Expand menu' : undefined}><PanelLeft size={17} strokeWidth={1.8} /><span>Collapse</span></button>
+        {item('/settings', <Settings size={19} strokeWidth={1.9} />, 'Settings')}
+        <button className="nav hide-s" style={{ width: '100%' }} onClick={() => slim.set(!isSlim)} aria-label={isSlim ? 'Expand menu' : 'Collapse menu'} title={isSlim ? 'Expand menu' : undefined}><PanelLeft size={19} strokeWidth={1.9} /><span>Collapse</span></button>
       </div>
     </aside>
   );

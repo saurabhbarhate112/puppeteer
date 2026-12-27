@@ -12,6 +12,7 @@ import { isEmail } from '../core/values.ts';
 import { nextRun, sendReport } from '../automation/scheduler.ts';
 import { attention, forecast, forecastPeriod, widgetData, type Widget } from '../features/analytics.ts';
 import { events } from '../features/calendar.ts';
+import { queue } from '../features/today.ts';
 import { reportTable, tableFile } from '../features/exporter.ts';
 import { runList, runSummary, validateReport, type ReportDef } from '../features/reports.ts';
 import { filter, id, name, num, parse, text, z } from '../http.ts';
@@ -112,10 +113,11 @@ export default async function insights(api: FastifyInstance): Promise<void> {
     const won = can(ctx, 'deals', 'read') ? db.get("SELECT COUNT(*) AS n, COALESCE(SUM(amount * fx_rate), 0) AS amount FROM m_deals WHERE deleted_at IS NULL AND owner_id = ? AND closed_at >= ? AND probability = 100", [ctx.user.id, from]) : null;
     const pipeline = can(ctx, 'deals', 'read') ? db.get('SELECT COUNT(*) AS n, COALESCE(SUM(amount * fx_rate), 0) AS amount FROM m_deals WHERE deleted_at IS NULL AND owner_id = ? AND closed_at IS NULL', [ctx.user.id]) : null;
     const target = db.value<number>('SELECT amount FROM forecast_targets WHERE period = ? AND user_id = ?', [forecastPeriod(ctx, 'm').key, ctx.user.id]) ?? null;
+    const hints = await attention(ctx);
     const has = (m: string) => hasModule(m) && !!db.get(`SELECT 1 FROM m_${m} WHERE deleted_at IS NULL LIMIT 1`);
     return {
       tasks: [...tasks, ...next].map((r) => ({ id: r.id, name: r.name, due: r.due_date, priority: r.priority, status: r.status, related: name(r), overdue: r.due_date && r.due_date < t })), agenda,
-      attention: await attention(ctx), won, pipeline, target,
+      attention: hints, queue: queue(ctx, tasks, hints), won, pipeline, target,
       approvals: db.all("SELECT a.id, a.module, a.record_id AS recordId, a.name, a.requested_by, a.created_at AS at FROM approvals a WHERE a.status = 'pending' AND EXISTS (SELECT 1 FROM json_each(a.approvers) WHERE value = ?) ORDER BY a.id DESC LIMIT 5", [ctx.user.id]).map((a) => ({ ...a, requestedBy: userName(a.requested_by) })),
       steps: isAdmin(ctx) ? { contacts: has('contacts') || has('leads'), deal: has('deals'), team: usersById().size > 1, email: !!db.get("SELECT 1 FROM settings WHERE key = 'secret:smtp' AND value <> 'null'") || !!db.get('SELECT 1 FROM email_accounts'), logo: !!org().logoFileId } : null,
     };

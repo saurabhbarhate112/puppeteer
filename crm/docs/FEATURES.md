@@ -17,7 +17,7 @@ The left column follows Zoho's own feature list and edition comparison (sources 
 | Lead and contact scoring | ✓ | By fields and by behaviour: opens, clicks, replies, calls, meetings, forms, quotes viewed. Points do not wear off by themselves |
 | Multiple currencies | ✓ | Own rates, reports in the main currency |
 | Team selling, deal split, contact roles | ✓ | |
-| Workqueue (what to do today) | ✓ | Home page, with deals that need attention |
+| Workqueue (what to do today) | ✓ | Home shows one thing at a time: due tasks, late and quiet deals, new leads, late invoices. Call, write, move it, or save how the call went |
 | Feeds, mentions, following records | ✓ | |
 | Macros | ✓ | Also as buttons on records |
 | Document library with versions | ✓ | |

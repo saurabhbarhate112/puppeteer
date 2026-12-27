@@ -128,3 +128,28 @@ test('shared lists, layouts per team and web tabs', async () => {
   const m = await a.get('/setup/modules/leads'), std = (await a.get('/admin/profiles')).find((p: any) => p.name === 'Standard').id; await a.post('/setup/modules/leads/layouts', { name: 'Short', profileIds: [std], sections: [{ id: 'a', title: 'Basics', columns: 1, fields: m.module.fields.filter((f: any) => ['last_name', 'email', 'owner_id'].includes(f.key) || f.required).map((f: any) => ({ key: f.key })) }] });
   await a.post('/setup/web-tabs', { name: 'Docs', url: 'https://docs.example' }); await a.fails(400, 'POST', '/setup/web-tabs', { name: 'Bad', url: 'javascript:alert(1)' }); assert.ok((await a.get('/boot')).webTabs?.length ?? true);
 });
+
+test('home queue: one thing at a time, with the person, the money and the last words', async () => {
+  const who = await kim.add('contacts', { first_name: 'Marta', last_name: 'Lind', phone: '+31 20 555 0101', email: 'marta@willow.example', title: 'Director' });
+  const deal = await kim.add('deals', { name: 'Willow training', amount: 15700, close_date: day(1), contact_id: who });
+  const mine = (await kim.get('/home')).queue, before = mine.total, done = mine.done;
+  const late = await kim.add('tasks', { name: 'Send the paper', due_date: day(-2) }), call = await kim.add('tasks', { name: 'Call Marta', due_date: day(0), priority: 'High', related: { module: 'deals', id: deal } });
+  await kim.post(`/records/deals/${deal}/notes`, { body: 'She decides on her own.' });
+  let q = (await kim.get('/home')).queue;
+  assert.equal(q.total, before + 2);
+  const at = (id: number) => q.items.findIndex((x: any) => x.kind === 'task' && x.id === id), one = q.items[at(call)];
+  assert.ok(at(call) < at(late), 'an important task comes before a late one');
+  assert.equal(one.person.phone, '+31 20 555 0101'); assert.equal(one.person.email, 'marta@willow.example'); assert.equal(one.about.name, 'Willow training'); assert.equal(one.amount, 15700); assert.equal(one.closes, day(1)); assert.equal(one.last.text, 'She decides on her own.');
+  assert.ok(!JSON.stringify((await a.get('/home')).queue).includes('Send the paper'), 'only your own work');
+  await kim.post(`/activities/tasks/${call}/complete`, { done: true });
+  await kim.add('calls', { name: 'Call with Marta', status: 'Completed', outcome: 'Interested', start_at: new Date().toISOString(), related: { module: 'deals', id: deal } });
+  q = (await kim.get('/home')).queue; assert.equal(at(call), -1); assert.equal(q.done, done + 1, 'a call about a finished task counts once');
+  await kim.patch(`/records/tasks/${late}`, { values: { due_date: day(3) } }); assert.equal((await kim.get('/home')).queue.total, before);
+});
+test('home queue: a late deal shows until it is planned or worked on', async () => {
+  const d = await kim.add('deals', { name: 'Slipped away', amount: 900, close_date: day(-4) }), e = await kim.add('deals', { name: 'Slipped too', amount: 800, close_date: day(-3) });
+  const has = async (id: number) => (await kim.get('/home')).queue.items.some((x: any) => x.kind === 'deal' && x.id === id);
+  assert.ok(await has(d)); assert.ok(await has(e));
+  await kim.add('tasks', { name: 'Ask again', due_date: day(3), related: { module: 'deals', id: d } }); assert.ok(!(await has(d)));
+  await kim.add('calls', { name: 'Called', status: 'Completed', start_at: new Date().toISOString(), related: { module: 'deals', id: e } }); assert.ok(!(await has(e)));
+});
