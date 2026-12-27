@@ -69,8 +69,8 @@ export function Documents() {
   );
 }
 function useSample(): { module: string; id: number } | null {
-  const app = useApp(), m = ['invoices', 'quotes', 'sales_orders'].find((k) => app.perms(k).read), { data } = useGet<any>(m ? `/records/${m}?limit=1` : null);
-  return m && data?.rows?.[0] ? { module: m, id: data.rows[0].id } : null;
+  const app = useApp(), m = ['invoices', 'quotes', 'sales_orders'].find((k) => app.perms(k).read), { data } = useGet<any[]>(m ? `/lookup/${m}` : null);
+  return m && data?.[0] ? { module: m, id: data[0].id } : null;
 }
 
 export function PortalSettings() {
@@ -79,7 +79,7 @@ export function PortalSettings() {
   const sw = (k: string, title: string, help?: string) => <Setting title={title} help={help}><Switch label={title} checked={v[k]} onChange={(on) => d.set({ [k]: on })} /></Setting>;
   return (
     <Page title="Customer portal" help="A private page where customers see their own quotes, invoices and support cases.">
-      <div className="col g16"><Card>{sw('enabled', 'Portal is open', 'Invite someone from their contact page: More, Invite to portal.')}</Card>
+      <div className="col g16"><Card>{sw('enabled', 'Open the portal to customers', 'Invite someone from their contact page: More, Invite to portal.')}</Card>
         {v.enabled && <><Card title="Customers can"><div>{sw('quotes', 'See and accept quotes')}{sw('invoices', 'See and pay invoices')}{sw('cases', 'Ask for help and follow their cases')}{sw('solutions', 'Read published help articles')}{sw('companyWide', 'See documents and cases of their whole company', 'Off: only their own.')}</div></Card>
           <Card title="Welcome text"><TextArea aria-label="Welcome text" rows={3} value={v.welcome} onChange={(welcome) => d.set({ welcome })} maxLength={1000} placeholder={`Welcome to ${app.org.company}. How can we help?`} /></Card><Card title="Address"><CopyField value={`${app.org.baseUrl || location.origin}/portal`} /></Card></>}</div>
       <SaveBar d={d} />

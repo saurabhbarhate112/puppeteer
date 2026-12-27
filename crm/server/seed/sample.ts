@@ -23,6 +23,7 @@ export function addSample(userId: number): void {
   const int = (a: number, b: number) => a + Math.floor(r() * (b - a + 1));
   const t = today(org().timezone), tz = org().timezone;
   const ctx = systemCtx(userId, { source: 'sample' });
+  const told = Number(db.value('SELECT COALESCE(MAX(id), 0) FROM notifications'));
   const team = db.all('SELECT id FROM users WHERE active = 1').map((u) => u.id);
   const own = () => pick(team);
   const opts = { tags: ['Sample'], silent: true, bulk: true };
@@ -140,6 +141,7 @@ export function addSample(userId: number): void {
       if (closed) updateRecord(ctx, 'cases', id, { status: 'Closed', resolution: 'Explained the steps by phone; the customer confirmed it works.' }, { silent: true, bulk: true });
     }
     for (const [name, category, answer] of [['How do I reset my password?', 'Getting started', 'On the sign-in page choose “Forgot your password?”, enter your email address and follow the link we send you.'], ['How long does delivery take?', 'Policy', 'Items in stock leave our warehouse within two working days. We send a tracking number as soon as your order ships.'], ['Where can I find my invoices?', 'Billing', 'Sign in to the customer portal and open Invoices. You can download each one as a PDF.']]) mk('solutions', { name, category, answer, status: 'Published', owner_id: userId });
+    db.run('DELETE FROM notifications WHERE id > ?', [told]);
     audit(ctx, 'sample.add');
   });
   // Bulk writes skip roll-ups and the search index for speed; both are brought up to date here.

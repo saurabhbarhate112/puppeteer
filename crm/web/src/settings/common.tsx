@@ -68,3 +68,5 @@ export function ColorPicker({ value, onChange }: { value?: string; onChange: (c:
   return <Menu align="start" label="Colour" button={(p) => <button {...p} type="button" aria-label={`Colour: ${COLORS[value || 'gray'] ?? value}`} className={`fake-input c-${value || 'gray'}`} style={{ width: 34, height: 30, padding: 0, display: 'grid', placeItems: 'center' }}><span className="dot" style={{ width: 12, height: 12 }} /></button>} items={dots.map((c) => ({ label: COLORS[c], on: (value || 'gray') === c, icon: <span className={`dot c-${c}`} />, onClick: () => onChange(c) }))} />;
 }
 export const Row = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cx('row g8', className)}>{children}</div>;
+/** Label and value, one under the other. */
+export const Facts = ({ rows }: { rows: [ReactNode, ReactNode][] }) => <dl>{rows.map(([k, v], i) => <div key={i} className="kv"><dt>{k}</dt><dd style={{ padding: '6px 0', overflowWrap: 'anywhere' }}>{v}</dd></div>)}</dl>;

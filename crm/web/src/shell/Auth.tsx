@@ -33,7 +33,7 @@ function SignIn({ boot, forgot }: { boot: Boot & { expired?: boolean }; forgot: 
     try {
       const r = await api.post('/login', { email: email.trim(), password, ...(step ? { code } : {}) });
       if (r?.needCode) { setStep(true); setBusy(false); return; }
-      client.clear(); await reboot(); await client.refetchQueries({ queryKey: ['boot'] });
+      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'boot' }); await reboot();
     } catch (e: any) { if ((e as ApiError).data?.needCode) setStep(true); else setErr(e.message); setBusy(false); }
   };
   return (

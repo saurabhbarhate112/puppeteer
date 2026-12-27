@@ -266,7 +266,7 @@ export default async function admin(api: FastifyInstance): Promise<void> {
   });
 
   /* ---------- currencies ---------- */
-  api.get('/admin/currencies', async (req: any) => { setup(req); return { base: org().currency, list: db.all('SELECT * FROM currencies ORDER BY code').map((c) => ({ ...c, active: !!c.active })), all: CURRENCIES.map(([code, n, symbol]) => ({ code, name: n, symbol })) }; });
+  api.get('/admin/currencies', async (req: any) => { setup(req); return { base: org().currency, list: db.all('SELECT * FROM currencies WHERE active = 1 OR rate <> 1 OR code = ? ORDER BY code = ? DESC, code', [org().currency, org().currency]).map((c) => ({ ...c, active: !!c.active })), all: CURRENCIES.map(([code, n, symbol]) => ({ code, name: n, symbol })) }; });
   api.put('/admin/currencies/:code', async (req: any) => {
     const ctx = setup(req), code = String(req.params.code).toUpperCase(), c = CURRENCIES.find(([x]) => x === code), b = parse(z.object({ rate: z.number().positive().max(1e9), active: z.boolean().default(true) }), req.body);
     if (!c) throw bad('Unknown currency');
@@ -435,7 +435,7 @@ export default async function admin(api: FastifyInstance): Promise<void> {
       records: modules().map((m) => ({ module: m.plural, count: Number(db.value(`SELECT COUNT(*) FROM ${table(m.key)} WHERE deleted_at IS NULL`)) })).filter((x) => x.count), lastBackup: listBackups()[0]?.created ?? null, sample: sampleCount(), baseUrl: baseUrl(), host: config.host, port: config.port,
     };
   });
-  api.post('/admin/sample', async (req: any) => { const ctx = setup(req); if (sampleCount()) throw bad('The sample data is already there'); addSample(ctx.user.id); audit(ctx, 'sample.add'); return { ok: true }; });
+  api.post('/admin/sample', async (req: any) => { const ctx = setup(req); if (sampleCount()) throw bad('The sample data is already there'); addSample(ctx.user.id); return { ok: true }; });
   api.delete('/admin/sample', async (req: any) => { const ctx = setup(req), n = removeSample(ctx); audit(ctx, 'sample.remove', { details: { records: n } }); return { removed: n }; });
 }
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

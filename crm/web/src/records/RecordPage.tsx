@@ -1,4 +1,4 @@
-import { ArrowLeft, Bell, BellOff, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Link2, Lock, Mail, MoreHorizontal, Pencil, Phone, Plus, Printer, Send, ShieldCheck, Sparkles, Trash2, Zap } from 'lucide-react';
+import { ArrowLeft, Bell, BellOff, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, FileText, Link2, Lock, Mail, MoreHorizontal, Pencil, Phone, Plus, Printer, Send, ShieldCheck, Sparkles, Trash2, Zap } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import type { FieldDef } from '../../../shared/types.ts';
@@ -56,7 +56,9 @@ function Detail({ module, id, d, inside }: { module: string; id: number; d: any;
   const call = async () => { if (app.can.sms) { await api.post(`/records/${module}/${id}/call`, {}); toast('Calling. Pick up your phone.'); done(); } else location.href = `tel:${String(phone).replace(/[^\d+*#]/g, '')}`; };
   const write = () => openMail({ module, recordId: id, name: r.name, to: r.email ?? undefined, templateName: TEMPLATE[module], attachPdf: isDoc, markSent: ['quotes', 'invoices'].includes(module) });
   const macros = d.macros as any[];
-  const lead = module === 'leads' && !r.converted_at && edit;
+  const lead = module === 'leads' && !r.converted_at && edit, todo = ['tasks', 'calls', 'meetings'].includes(module) && !['Completed', 'Held', 'Cancelled', 'Missed', 'No show'].includes(r.status);
+  const turnInto = async (to: string) => { const x = await api.post(`/records/${module}/${id}/convert-to/${to}`); touched(to); done(); toast(`${app.mod(to)!.label} created`); go(`/m/${to}/${x.id}`); };
+  const ripe = app.perms('invoices').create && !lists.some((x) => x.module === 'invoices' && x.count > 0) && ((module === 'quotes' && r.status === 'Accepted') || (module === 'sales_orders' && ['Approved', 'Delivered'].includes(r.status)));
   return (
     <div className={cx(!inside && 'page')} style={inside ? { padding: 16 } : undefined}>
       <div className="row mb8 no-print" style={{ minHeight: 28 }}>{!inside && <Link href={`/m/${module}`} className="row g4 muted"><ArrowLeft size={15} />{m.plural}</Link>}<span className="grow" />{inside ? <Link href={`/m/${module}/${id}`} className="row g4 small"><ExternalLink size={13} />Open full page</Link> : at >= 0 && t!.ids.length > 1 && <span className="row g2"><Button size="s" kind="ghost" aria-label="Previous" disabled={!prev} icon={<ChevronLeft size={16} />} onClick={() => go(`/m/${module}/${prev}`)} /><Button size="s" kind="ghost" aria-label="Next" disabled={!next} icon={<ChevronRight size={16} />} onClick={() => go(`/m/${module}/${next}`)} /></span>}</div>
@@ -65,12 +67,14 @@ function Detail({ module, id, d, inside }: { module: string; id: number; d: any;
         <div className="grow" style={{ minWidth: 200 }}><h1 style={{ overflowWrap: 'anywhere' }}>{r.name}</h1><div className="row g6 wrap mt4"><span className="muted small">{m.label}{r.number && r.number !== r.name ? ` ${r.number}` : ''}</span>{r.converted_at && <Tag color="green">Converted</Tag>}{r.locked && <Tag color="amber"><Lock size={11} />Locked</Tag>}<Tags module={module} rec={r} canEdit={edit} /></div></div>
         <div className="row g6 wrap no-print">
           {lead && app.perms('contacts').create && <Button kind="primary" onClick={() => setConvert(true)}>Convert</Button>}
+          {edit && todo && <Act kind="primary" icon={<Check size={15} />} run={async () => { await api.post(`/activities/${module}/${id}/complete`, { done: true }); toast('Done', { action: { label: 'Undo', run: async () => { await api.post(`/activities/${module}/${id}/complete`, { done: false }); done(); } } }); done(); }}>Mark as done</Act>}
+          {ripe && <Act kind="primary" icon={<Icon name={app.mod('invoices')!.icon} size={15} />} run={() => turnInto('invoices')}>Make invoice</Act>}
           {m.features.emails && <Button icon={<Mail size={15} />} onClick={write}>Email</Button>}
           {phone && <Act icon={<Phone size={15} />} run={call}>Call</Act>}
           {isDoc && <a className="btn" href={`/api/records/${module}/${id}/pdf`} target="_blank" rel="noopener"><FileText size={15} />PDF</a>}
           {edit && <Button icon={<Pencil size={15} />} onClick={openEdit}>Edit</Button>}
           <Menu label="More actions" button={(p) => <Button aria-label="More actions" icon={<MoreHorizontal size={17} />} {...p} />} items={[
-            ...(NEXT[module] ?? []).filter(([to]) => app.perms(to).create).map(([to, label]) => ({ label, icon: <Icon name={app.mod(to)!.icon} size={15} />, onClick: async () => { const x = await api.post(`/records/${module}/${id}/convert-to/${to}`); touched(to); done(); toast(`${app.mod(to)!.label} created`); go(`/m/${to}/${x.id}`); } })),
+            ...(NEXT[module] ?? []).filter(([to]) => app.perms(to).create).map(([to, label]) => ({ label, icon: <Icon name={app.mod(to)!.icon} size={15} />, onClick: () => turnInto(to) })),
             isDoc && module !== 'purchase_orders' && edit && { label: 'Link for the customer', icon: <Link2 size={15} />, onClick: () => setPanel('link') },
             isDoc && ['quotes', 'invoices'].includes(module) && r.status === 'Draft' && edit && { label: 'Mark as sent', icon: <Send size={15} />, onClick: async () => { await api.post(`/records/${module}/${id}/mark-sent`); done(); } },
             macros.length > 0 && { head: 'Buttons' }, ...macros.map((x) => ({ label: x.name, icon: x.kind === 'link' ? <ExternalLink size={15} /> : <Zap size={15} />, ...(x.kind === 'link' ? { href: fill(x.url, r) } : { disabled: !edit, onClick: () => runMacro(module, id, x, done) }) })),
@@ -132,7 +136,7 @@ const Score = ({ n }: { n: number }) => <span className="row"><span className="n
 const HIDE = new Set(['subtotal', 'discount', 'discount_type', 'discount_total', 'tax_total', 'shipping', 'adjustment']);
 function Details({ module, rec, edit, skip }: { module: string; rec: any; edit: boolean; skip: Set<string> }) {
   const app = useApp(), m = app.mod(module)!, layout = layoutFor(app, module, rec.layout_id), rules = useMemo(() => applyRules(app, module, rec), [app, rec]), [all, setAll] = useState(false);
-  const has = (f: FieldDef) => f.type === 'boolean' || (rec[f.key] !== null && rec[f.key] !== undefined && rec[f.key] !== '' && !(Array.isArray(rec[f.key]) && !rec[f.key].length));
+  const has = (f: FieldDef) => f.key === 'score' ? !!rec.score : f.type === 'boolean' || (rec[f.key] !== null && rec[f.key] !== undefined && rec[f.key] !== '' && !(Array.isArray(rec[f.key]) && !rec[f.key].length));
   const placed = new Set(layout?.sections.flatMap((s) => s.fields.map((x) => x.key)) ?? []);
   const sections = [...(layout?.sections ?? []).map((s) => ({ title: s.title, fields: s.fields.map((x) => app.field(module, x.key)) })), { title: 'Other', fields: m.fields.filter((f) => !placed.has(f.key) && f.readonly && !['name', 'converted_at'].includes(f.key)) }].map((s) => ({ ...s, fields: s.fields.filter((f): f is FieldDef => !!f && !skip.has(f.key) && !rules.hidden.has(f.key) && f.key !== 'name' && !(m.features.lineItems && HIDE.has(f.key))) })).filter((s) => s.fields.length);
   const blanks = sections.reduce((n, s) => n + s.fields.filter((f) => !has(f)).length, 0);

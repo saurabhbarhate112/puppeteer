@@ -184,7 +184,7 @@ export const STANDARD: StdModule[] = [
     key: 'invoices', label: 'Invoice', plural: 'Invoices', icon: 'receipt', group: 'Quotes & billing', features: { currency: true, lineItems: true, emails: true, activities: true, stock: 'out' },
     sections: [['Invoice details', [
       f('name', 'Subject', 'text', { required: true }), auto('Invoice number', 'INV-'), pick('status', 'Status', 'Draft:gray|Sent:blue|Part paid:purple|Paid:green|Overdue:red|Cancelled:gray', { def: 'Draft' }),
-      look('account_id', 'Company', 'accounts'), look('contact_id', 'Contact', 'contacts'), look('deal_id', 'Deal', 'deals'), look('sales_order_id', 'Sales order', 'sales_orders'), f('invoice_date', 'Invoice date', 'date', { required: true }), f('due_date', 'Due date', 'date'),
+      look('account_id', 'Company', 'accounts'), look('contact_id', 'Contact', 'contacts'), look('deal_id', 'Deal', 'deals'), look('quote_id', 'Quote', 'quotes'), look('sales_order_id', 'Sales order', 'sales_orders'), f('invoice_date', 'Invoice date', 'date', { required: true }), f('due_date', 'Due date', 'date'),
       look('price_book_id', 'Price book', 'price_books'), f('amount_paid', 'Paid so far', 'currency', { readonly: true, def: 0 }), f('balance', 'Balance due', 'formula', { readonly: true, options: { formula: '{total} - {amount_paid}', result: 'currency' } }),
     ]], moneyFields(), billing(), ['Terms', [f('terms', 'Terms and conditions', 'textarea'), f('description', 'Note to customer', 'textarea')], 1]],
     columns: ['number', 'name', 'status', 'account_id', 'total', 'balance', 'due_date', 'owner_id'],

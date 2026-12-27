@@ -1,5 +1,5 @@
 import { AlarmClock, BarChart3, Bell, Calendar, CheckCheck, ChevronDown, FolderOpen, Gauge, HelpCircle, Home, Keyboard, Laptop, LogOut, Mail, Menu as MenuIcon, Moon, PanelLeft, Plus, Search, Settings, ShieldCheck, Sun, TrendingUp, UserRound } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Route, Switch, useLocation } from 'wouter';
 import { api } from '../lib/api.ts';
 import { closeForm, forms, mails, openForm, reboot, useApp, useGet } from '../lib/app.tsx';
@@ -49,7 +49,7 @@ export default function Shell() {
       <Side />
       {open && <div className="scrim" onClick={() => setOpen(false)} />}
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <header className="top">
+        <header className="topbar">
           <Button kind="ghost" className="burger" aria-label="Menu" icon={<MenuIcon size={19} />} onClick={() => setOpen(!open)} />
           <div className="grow"><button className="find" onClick={() => finder.set(true)}><Search size={15} /><span className="clip">Search or jump to…</span><kbd>{/Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button></div>
           <NewMenu />
@@ -97,14 +97,17 @@ function Side() {
   const item = (to: string, icon: ReactNode, label: string, badge?: number) => { const on = to === '/home' ? path === '/' || path === '/home' : path === to || path.startsWith(to + '/'); return <Link key={to} href={to} className={cx('nav', on && 'on')} aria-current={on ? 'page' : undefined} title={isSlim ? label : undefined}>{icon}<span className="clip">{label}</span>{!!badge && <span className="badge">{badge > 99 ? '99+' : badge}</span>}</Link>; };
   const group = (name: string, items: ReactNode[]) => { const all = items.filter(Boolean); return all.length > 0 && <div key={name}><button className="grp" aria-expanded={!shut.includes(name)} onClick={() => folded.set(shut.includes(name) ? shut.filter((x) => x !== name) : [...shut, name])}>{name}<ChevronDown size={13} /></button>{(!shut.includes(name) || isSlim) && all}</div>; };
   const can = (m: string) => app.mod(m) && !app.mod(m)!.hidden;
+  const section = (g: string) => group(g, [...app.modules.filter((m) => m.group === g && !m.hidden).map((m) => item(`/m/${m.key}`, <Icon name={m.icon} />, m.plural)), g === 'Marketing' && item('/mailings', <Mail size={17} strokeWidth={1.8} />, 'Mass email')]), nav = useRef<HTMLElement>(null);
+  useEffect(() => { nav.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); }, [path]);
   return (
     <aside className="side">
       <div className="side-top"><img src={app.org.logo ? '/logo' : '/icon.svg'} alt="" /><span className="name clip">{app.org.company}</span></div>
-      <nav aria-label="Main">
+      <nav aria-label="Main" ref={nav}>
         {TOOLS.map(([to, label, I]) => item(to, <I size={17} strokeWidth={1.8} aria-hidden />, label))}
         {app.approvals > 0 && item('/approvals', <ShieldCheck size={17} strokeWidth={1.8} />, 'Approvals', app.approvals)}
-        {groups.map((g) => group(g, [...app.modules.filter((m) => m.group === g && !m.hidden).map((m) => item(`/m/${m.key}`, <Icon name={m.icon} />, m.plural)), g === 'Marketing' && item('/mailings', <Mail size={17} strokeWidth={1.8} />, 'Mass email')]))}
+        {groups.slice(0, 2).map(section)}
         {group('Insights', [item('/dashboards', <Gauge size={17} strokeWidth={1.8} />, 'Dashboards'), item('/reports', <BarChart3 size={17} strokeWidth={1.8} />, 'Reports'), can('deals') && item('/forecast', <TrendingUp size={17} strokeWidth={1.8} />, 'Forecast')])}
+        {groups.slice(2).map(section)}
         {group('More', [item('/documents', <FolderOpen size={17} strokeWidth={1.8} />, 'Documents'), !app.approvals && item('/approvals', <ShieldCheck size={17} strokeWidth={1.8} />, 'Approvals'), ...app.webTabs.map((t) => item(`/tab/${t.id}`, <Icon name={t.icon || 'globe'} />, t.name))])}
       </nav>
       <div className="side-foot">

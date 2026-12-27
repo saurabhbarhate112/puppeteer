@@ -19,6 +19,7 @@ export function LineItems({ items, onChange, values, setValue, errors }: { items
     <div className="col g12">
       {errors && <div className="note-box bad" role="alert">{errors}</div>}
       <div className="col g8">
+        {items.length > 0 && <div className="row top g6 small muted hide-s" aria-hidden="true" style={{ padding: '0 11px', marginBottom: -4 }}><span style={{ width: 15, flex: 'none' }} /><div className="grow row g8">{([['Product or service', '3 1 220px'], ['Quantity', '1 1 70px'], ['Unit price', '1 1 110px'], ['Discount', '1 1 120px'], ['Tax', '1 1 76px']] as const).map(([l, flex]) => <span key={l} style={{ flex, minWidth: 0 }}>{l}</span>)}<span className="right" style={{ flex: '1 1 96px' }}>Before tax</span></div><span style={{ width: 28, flex: 'none' }} /></div>}
         {items.map((l, i) => { const a = lineAmounts(l); return (
           <div key={i} {...sort.item(i)} className={cx('card', sort.over === i && 'dropping')} style={{ padding: 10, boxShadow: 'none' }}>
             <div className="row top g6">
@@ -38,7 +39,6 @@ export function LineItems({ items, onChange, values, setValue, errors }: { items
             </div>
           </div>); })}
       </div>
-      {items.length > 0 && <div className="faint small hide-s" style={{ marginTop: -4 }}>Each row: product, quantity, unit price, discount, tax and amount before tax.</div>}
       <div className="row top between wrap g20">
         <Button icon={<Plus size={15} />} onClick={() => onChange([...items, { ...blankLine(), tax_rate: items.at(-1)?.tax_rate ?? 0 }])}>Add row</Button>
         <div style={{ width: 340, maxWidth: '100%' }}>
