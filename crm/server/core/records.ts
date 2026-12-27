@@ -192,7 +192,7 @@ function checkRules(ctx: Ctx, module: string, rec: any, old: any | null, changed
   const required = new Set(m.fields.filter((x) => x.required && !x.readonly).map((x) => x.key));
   const hidden = new Set<string>();
   if (!ctx.system) {
-    const layout = layoutsOf(module).find((l) => l.id === rec.layout_id) ?? layoutsOf(module)[0];
+    const all = layoutsOf(module), layout = all.find((l) => l.id === rec.layout_id) ?? all.find((l) => l.profileIds.includes(ctx.user.profile_id)) ?? all.find((l) => l.isDefault) ?? all[0];
     if (ctx.source !== 'import') for (const s of layout?.sections ?? []) for (const x of s.fields) if (x.required) required.add(x.key);
     for (const r of layoutRulesOf(module)) {
       const on = r.active && meets(ctx, module, rec, r.when);

@@ -4,3 +4,6 @@ data/
 *.log
 test-results/
 .tmp/
+
+# The repository root ignores every lib/ folder; this one is source code.
+!web/src/lib/

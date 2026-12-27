@@ -98,7 +98,7 @@ export function registerEvents(): void {
     }
     if (e.bulk) return;
     const newOwner = e.kind === 'create' ? e.rec.owner_id : e.changed.includes('owner_id') ? e.rec.owner_id : null;
-    if (newOwner && (newOwner !== ctx.user.id || ctx.system)) {
+    if (newOwner && ctx.source !== 'sample' && (newOwner !== ctx.user.id || ctx.system)) {
       const who = ctx.system ? 'New' : `${ctx.user.name} assigned you a`;
       if (!(ctx.system && e.kind === 'create' && ctx.source === 'automation' && newOwner === ctx.user.id)) notify([newOwner], 'assigned', ctx.system ? `${who} ${m.label.toLowerCase()} for you: ${e.rec.name}` : `${who} ${m.label.toLowerCase()}: ${e.rec.name}`, { module: e.module, recordId: e.id, except: ctx.system ? undefined : ctx.user.id });
     }
